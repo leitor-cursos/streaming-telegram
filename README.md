@@ -12,12 +12,25 @@ Abra http://localhost:8000. Na primeira vez, cole o `api_id` e o `api_hash` de h
 
 Para atualizar: `git pull` e recarregue a página. O `public/app.js` já vem gerado, então não precisa de `npm install` para usar.
 
+## O que dá para fazer
+
+- **Continuar de onde parou:** a página inicial mostra a última aula, as próximas e o progresso de cada curso.
+- **Marcar como feita:** clique no número da aula na lista ou no botão abaixo do vídeo. Ao chegar ao fim, a aula é marcada sozinha.
+- **Anotar:** cada anotação pode ficar presa a um minuto do vídeo. Todas ficam reunidas em Anotações.
+- **Repetir trecho:** marque onde começa e onde termina, e o vídeo repete só aquela parte. A velocidade vai de 50% a 200%, sem mudar o tom. Em "Anotar trecho" a repetição vira uma anotação, e clicar no tempo dela volta a repetir.
+- **Arrumar os nomes das aulas:** na engrenagem do curso, use regex para mudar todos de uma vez ou edite um por um. No Telegram nada muda.
+- **Buscar:** procura aulas nos cursos já abertos, ou abre um link de vídeo do Telegram.
+
+Atalhos na aula: espaço toca e pausa, setas pulam 5 segundos, J e L pulam 10, M tira o som, F abre em tela cheia e Ctrl+Enter salva a anotação.
+
+O progresso e as anotações ficam guardados só neste navegador. Limpar os dados do site apaga tudo.
+
 ## Mexer no código
 
     npm install
     npm run build
 
-- `src/app.js`: login, pastas, grupos, vídeos e transmissão
+- `src/app.js`: login, cursos, aulas, anotações e transmissão
 - `public/sw.js`: entrega ao player só os trechos que ele pede
 - A pasta aberta por padrão é a constante `INICIAL` em `src/app.js`
 

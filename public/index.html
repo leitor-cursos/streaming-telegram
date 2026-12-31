@@ -1,32 +1,75 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Fichário</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data: blob:; media-src 'self' blob:; connect-src 'self' wss://*.web.telegram.org; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%239dbbd0' fill-rule='evenodd' d='M9.5 10.2C9.9 5.8 13.6 3.6 17.8 4.9C28.2 8.1 37.3 13.7 42.9 20.6C44.7 22.8 44.7 25.2 42.9 27.4C37.3 34.3 28.2 39.9 17.8 43.1C13.6 44.4 9.9 42.2 9.5 37.8C8.7 28.6 8.7 19.4 9.5 10.2ZM4.1 16.5h16.8a2.1 2.1 0 0 1 0 4.2h-16.8a2.1 2.1 0 0 1 0 -4.2ZM4.1 27.3h16.8a2.1 2.1 0 0 1 0 4.2h-16.8a2.1 2.1 0 0 1 0 -4.2Z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css"></head><body>
-<header><a class="marca" href="#">Fichário</a>
-<div id="nav" hidden><form id="lf"><input id="link" aria-label="Link de um vídeo do Telegram" placeholder="Colar link de um vídeo do Telegram"><button>Abrir</button></form><button id="out" class="quiet">Sair da conta</button></div></header>
-<p id="msg" role="status"></p>
+<svg hidden aria-hidden="true">
+<symbol id="i-logo" viewBox="0 0 48 48"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9.5 10.2C9.9 5.8 13.6 3.6 17.8 4.9C28.2 8.1 37.3 13.7 42.9 20.6C44.7 22.8 44.7 25.2 42.9 27.4C37.3 34.3 28.2 39.9 17.8 43.1C13.6 44.4 9.9 42.2 9.5 37.8C8.7 28.6 8.7 19.4 9.5 10.2ZM4.1 14.3h16.8a1.6 1.6 0 0 1 0 3.2h-16.8a1.6 1.6 0 0 1 0 -3.2ZM4.1 22.4h23.8a1.6 1.6 0 0 1 0 3.2h-23.8a1.6 1.6 0 0 1 0 -3.2ZM4.1 30.5h16.8a1.6 1.6 0 0 1 0 3.2h-16.8a1.6 1.6 0 0 1 0 -3.2Z"/></symbol>
+<symbol id="i-busca" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-pausa" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+<symbol id="i-fila" viewBox="0 0 24 24"><path d="M16 5H3M11 12H3M11 19H3M21 16V5"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-direita" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-esquerda" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-baixo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-pasta" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-guitarra" viewBox="0 0 24 24"><path d="m11.9 12.1 4.514-4.514M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4zM6 16l2 2M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z"/></symbol>
+<symbol id="i-caderno" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4M2 6h4M2 10h4M2 14h4M2 18h4M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+<symbol id="i-modulos" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+<symbol id="i-feita" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-repetir" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="i-lapis" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4"/></symbol>
+<symbol id="i-lixo" viewBox="0 0 24 24"><path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-som" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5zM16 9a5 5 0 0 1 0 6M19.4 18.4a9 9 0 0 0 0-12.8"/></symbol>
+<symbol id="i-mudo" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5zM22 9l-6 6M16 9l6 6"/></symbol>
+<symbol id="i-cheia" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+</svg>
+<header><a class="marca" href="#" aria-label="Página inicial"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
+<div id="nav" hidden><nav aria-label="Principal"><a id="nini" href="#">Início</a><a id="nnot" href="#anotacoes">Anotações</a></nav>
+<form id="lf" role="search"><label class="search"><svg class="lucide" aria-hidden="true"><use href="#i-busca"/></svg><input id="link" type="search" autocomplete="off" aria-label="Buscar aula ou colar link do Telegram" placeholder="Buscar ou colar link do Telegram"></label><div id="achados" hidden></div></form>
+<button type="button" class="icon-btn" popovertarget="menu" aria-label="Conta e ajustes"><svg class="lucide" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
+<div id="menu" popover><button type="button" id="exp" disabled>Exportar pasta</button><button type="button" id="out">Sair da conta</button></div></div></header>
+<div id="msg" role="status"></div>
 <main>
-<section id="boot" class="espera" hidden><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Conectando ao Telegram…</p></section>
-<section id="keys" class="entrada" hidden><h1>Conecte seu Telegram</h1><p>Entre em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>, crie um app e copie os dois valores. Eles ficam só neste navegador.</p>
-<form id="kf"><label for="aid">api_id</label><input id="aid" inputmode="numeric" pattern="\d+" required><label for="ahash">api_hash</label><input id="ahash" pattern="\s*[0-9a-fA-F]{32}\s*" autocomplete="off" required><button class="go">Continuar</button></form></section>
-<section id="login" class="entrada" hidden><h1>Entrar na conta</h1><div id="scan"><p>No celular: Telegram, Configurações, Dispositivos, Conectar dispositivo. Aponte para o código.</p><img id="qr" alt="QR code de login do Telegram"></div>
-<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input id="pass" type="password" autocomplete="current-password" required><button class="go">Entrar</button></form><button id="reset" class="quiet">Trocar chave</button></section>
+<section id="boot" class="espera" hidden><svg aria-hidden="true"><use href="#i-logo"/></svg><p>Conectando ao Telegram…</p></section>
+<section id="keys" class="card entrada" hidden><h1 class="page">Conecte seu Telegram</h1><p>Entre em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>, crie um app e copie os dois valores. Eles ficam só neste navegador.</p>
+<form id="kf"><label for="aid">api_id</label><input class="input" id="aid" inputmode="numeric" pattern="\d+" required><label for="ahash">api_hash</label><input class="input" id="ahash" pattern="\s*[0-9a-fA-F]{32}\s*" autocomplete="off" required><button class="btn">Continuar</button></form></section>
+<section id="login" class="card entrada" hidden><h1 class="page">Entrar na conta</h1><div id="scan"><p>No celular: Telegram, Configurações, Dispositivos, Conectar dispositivo. Aponte para o código.</p><img id="qr" alt="QR code de login do Telegram"></div>
+<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input class="input" id="pass" type="password" autocomplete="current-password" required><button class="btn">Entrar</button></form><button type="button" id="reset" class="link">Trocar chave</button></section>
+
 <section id="home" hidden><div id="hero"></div>
-<div id="shelf" hidden><h2>Em andamento</h2><div id="mine" class="discos"></div></div>
-<div class="barra"><h2>Biblioteca</h2><label for="dir">Pasta</label><select id="dir"></select><span id="info" class="mut" role="status"></span><button id="exp" class="quiet" disabled>Exportar pasta</button></div>
-<div id="groups" class="discos"></div></section>
-<section id="course" hidden>
-<div id="watch" hidden><div id="tela"><video id="v" playsinline></video>
-<div id="carga" role="status" aria-label="Carregando o vídeo"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-<button id="grande" aria-label="Tocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
-<div id="ctl"><div id="busca"><div id="ondas" aria-hidden="true"></div><output id="dica" aria-hidden="true"></output><input id="pos" type="range" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo"></div>
-<div class="botoes"><button id="toca" aria-label="Tocar"><span class="p"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span></button>
-<button id="menos" aria-label="Voltar 10 segundos">−10</button><button id="mais" aria-label="Avançar 10 segundos">+10</button>
-<span id="tempo">0:00 / 0:00</span><span class="vao"></span>
-<button id="mudo" aria-label="Tirar o som"><span class="a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zM15 8.5a4.5 4.5 0 0 1 0 7zM15 3.5a9 9 0 0 1 0 17v-2.2a7 7 0 0 0 0-12.6z"/></svg></span><span class="m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zM15.4 8 14 9.4l2.6 2.6-2.6 2.6 1.4 1.4 2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6L22 9.4 20.6 8 18 10.6z"/></svg></span></button><input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume">
-<select id="vel" aria-label="Velocidade"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
-<button id="cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button></div></div></div><div class="sob"><div><h1 id="vt"></h1><p id="cap"></p></div>
-<form id="jf"><input id="at" aria-label="Tempo" placeholder="12:30"><button>Ir para o tempo</button></form></div></div>
-<div id="lado"><div id="ficha"></div><div id="list"></div></div></section>
-</main><script src="app.js"></script></body></html>
+<div class="corpo">
+<section id="seguir" class="card" hidden><div class="card-h"><h2><svg class="lucide" aria-hidden="true"><use href="#i-fila"/></svg>A seguir</h2><a id="segtodas" class="link">Ver todas<svg class="lucide" aria-hidden="true"><use href="#i-direita"/></svg></a></div><div id="fila"></div></section>
+<section class="bloco"><div class="card-h"><h2 class="grande">Cursos</h2><span class="junto"><span id="info" class="hint" role="status"></span><label class="chip"><svg class="lucide" aria-hidden="true"><use href="#i-pasta"/></svg><select id="dir" aria-label="Pasta do Telegram"></select><svg class="lucide" aria-hidden="true"><use href="#i-baixo"/></svg></label></span></div><div id="grade"></div></section>
+<section id="recentes" class="card" hidden><div class="card-h"><h2><svg class="lucide" aria-hidden="true"><use href="#i-caderno"/></svg>Anotações recentes</h2><a class="link" href="#anotacoes">Ver todas<svg class="lucide" aria-hidden="true"><use href="#i-direita"/></svg></a></div><div id="ultimas" class="ledger"></div></section>
+</div></section>
+
+<section id="curso" hidden><div class="topo"><div id="ccapa"></div><div class="titulos"><div><h1 id="cnome" class="cartaz"></h1><p id="cconta"></p></div><div id="cacoes" class="acoes"></div></div></div>
+<div class="duas"><section id="cmods" class="card"><div class="card-h"><h2><svg class="lucide" aria-hidden="true"><use href="#i-modulos"/></svg>Módulos</h2></div><div id="mods" class="list rola"></div></section>
+<section id="caulas" class="card"><div class="card-h"><h2 id="cmod">Aulas</h2><span class="junto">Esconder feitas<button type="button" id="esconder" class="switch" aria-pressed="false" aria-label="Esconder aulas feitas"></button></span></div><div id="list"></div></section></div></section>
+
+<section id="aula" hidden><div class="topbar"><div><a id="volta" class="icon-btn" aria-label="Voltar ao curso"><svg class="lucide" aria-hidden="true"><use href="#i-esquerda"/></svg></a><span id="acurso"></span></div><a id="atg" class="pill-btn" target="_blank" rel="noopener" hidden>Abrir no Telegram</a></div>
+<div class="duas"><div id="principal">
+<section id="player" class="card"><div id="tela"><video id="v" playsinline></video><div id="carga" role="status" aria-label="Carregando o vídeo"><svg aria-hidden="true"><use href="#i-logo"/></svg></div></div>
+<div id="ctl"><div><div id="busca"><i class="trilho"></i><i class="buffer"></i><i class="ab"></i><i class="foi"></i><i class="bola"></i><output id="dica" aria-hidden="true"></output><input id="pos" type="range" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo"></div>
+<div class="tempos num"><form id="jf"><input id="at" value="0:00" autocomplete="off" aria-label="Tempo atual. Digite um tempo e aperte Enter para ir até ele" title="Digite um tempo para ir até ele"></form><span id="dur">0:00</span></div></div>
+<div class="botoes"><div class="junto"><button type="button" id="menos" class="icon-btn" aria-label="Voltar 5 segundos">−5</button><button type="button" id="toca" aria-label="Tocar"><svg class="lucide p" aria-hidden="true"><use href="#i-play"/></svg><svg class="lucide s" aria-hidden="true"><use href="#i-pausa"/></svg></button><button type="button" id="mais" class="icon-btn" aria-label="Avançar 5 segundos">+5</button></div>
+<div id="vel" class="chips" role="group" aria-label="Velocidade, sem mudar o tom"></div>
+<div class="junto"><button type="button" id="mudo" class="icon-btn" aria-label="Tirar o som"><svg class="lucide a" aria-hidden="true"><use href="#i-som"/></svg><svg class="lucide m" aria-hidden="true"><use href="#i-mudo"/></svg></button><input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button type="button" id="cheia" class="icon-btn" aria-label="Tela cheia"><svg class="lucide" aria-hidden="true"><use href="#i-cheia"/></svg></button></div></div></div></section>
+<section id="trecho" class="card"><span class="junto"><span class="ci"><svg class="lucide" aria-hidden="true"><use href="#i-repetir"/></svg></span><span><b>Repetir trecho</b><span id="abtxt" class="hint num"></span></span></span><span class="junto"><button type="button" id="guarda" class="chip" hidden><svg class="lucide" aria-hidden="true"><use href="#i-caderno"/></svg>Anotar trecho</button><button type="button" id="seta" class="chip">Começa aqui</button><button type="button" id="setb" class="chip">Termina aqui</button><button type="button" id="loop" class="switch" aria-pressed="false" aria-label="Repetir trecho"></button></span></section>
+<div class="sob"><div><h1 id="vt" class="page"></h1><span id="onde"></span></div><button type="button" id="feita" class="btn ghost" aria-pressed="false"><svg class="lucide" aria-hidden="true"><use href="#i-feita"/></svg><span></span></button></div>
+<p id="cap"></p></div>
+<section id="lado" class="card"><div class="seg"><button type="button" id="tn" class="on" aria-pressed="true">Anotações</button><button type="button" id="ta" aria-pressed="false">Aulas</button></div>
+<div id="abanotas"><form id="nf"><textarea id="nova" class="input" aria-label="Nova anotação" placeholder="O que vale lembrar daqui?"></textarea><div class="toggle-row"><span id="prt" class="num">Marcar em 0:00</span><button type="button" id="prender" class="switch on" aria-pressed="true" aria-label="Marcar no minuto atual"></button></div><button class="btn">Salvar anotação</button></form><div id="notasaula" class="rola"></div></div>
+<div id="abaaulas" hidden><h2 id="amod"></h2><div id="aulasdaqui" class="rola"></div></div></section></div></section>
+
+<section id="notas" class="duas" hidden><section class="card" id="nlista" aria-label="Lista de anotações"><div class="card-h"><h1 class="page">Anotações</h1><button type="button" id="nnova" class="btn small"><svg class="lucide" aria-hidden="true"><use href="#i-mais"/></svg>Nova</button></div><label class="search"><svg class="lucide" aria-hidden="true"><use href="#i-busca"/></svg><input id="nbusca" type="search" aria-label="Buscar nas anotações" placeholder="Buscar nas anotações"></label><div id="nitens" class="list"></div></section>
+<section class="card" id="neditor" aria-label="Anotação aberta"><div class="sob"><div><h2 id="ntit" class="page"></h2><p id="nsub"></p></div><a id="nabrir" class="btn ghost num" hidden><svg class="lucide" aria-hidden="true"><use href="#i-play"/></svg><span></span></a></div><textarea id="ntexto" class="input" aria-label="Texto da anotação" placeholder="Comece a escrever"></textarea><div class="card-h"><span class="hint">Salva enquanto você escreve</span><button type="button" id="napagar" class="icon-btn" aria-label="Apagar anotação"><svg class="lucide" aria-hidden="true"><use href="#i-lixo"/></svg></button></div></section></section>
+</main>
+<dialog id="nomes" aria-labelledby="ntitulo"><form id="nform"><div><h2 id="ntitulo" class="page">Nomes das aulas</h2><p class="hint">As regras mudam todas as aulas do curso. Para mudar uma só, edite o nome na lista. No Telegram nada muda.</p></div>
+<div id="nregras"></div><div id="nprontas" class="chips"></div><p id="nconta" class="hint num" role="status"></p><div id="nlinhas" class="rola"></div>
+<div class="fim"><span id="naviso" class="hint" role="status"></span><button type="button" id="ncancelar" class="btn ghost">Cancelar</button><button id="nsalvar" class="btn">Salvar</button></div></form></dialog>
+<script src="app.js"></script></body></html>

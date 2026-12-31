@@ -6,15 +6,36 @@ const $ = i => document.getElementById(i)
 const PART = 512 * 1024
 const ADIANTA = 4 // blocos buscados além do que o player pediu
 const PARALELO = 8 // o mesmo, para MP4 fragmentado: o Telegram é lento por bloco, mas aceita vários ao mesmo tempo
-const show = id => ['boot', 'keys', 'login', 'home', 'course'].forEach(x => { $(x).hidden = x !== id })
-const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').className = bad ? 'bad' : '' }
-let tg, video, askPass
+const show = id => ['boot', 'keys', 'login', 'home', 'curso', 'aula', 'notas'].forEach(x => { $(x).hidden = x !== id })
+let avisoFim
+const say = (t, bad, acao) => {
+  clearTimeout(avisoFim); $('msg').className = bad ? 'bad' : ''; $('msg').replaceChildren(...(t ? [t] : []))
+  if (!acao) return
+  $('msg').append(el('button', { type: 'button', textContent: acao[0], onclick: () => { say(''); acao[1]() } })); avisoFim = setTimeout(say, 8000, '')
+}
+let tg, video, askPass, logado = false
 
 const why = e => {
   const t = String(e?.text || e?.message || e)
   if (/API_ID_INVALID|API_ID_PUBLISHED/.test(t)) return 'O api_id ou o api_hash não confere. Clique em Trocar chave.'
   if (/FLOOD/.test(t)) return 'O Telegram pediu para esperar um pouco antes de tentar de novo.'
   return 'Deu erro: ' + t
+}
+
+/* peças de tela */
+const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e }
+function ic(nome, classe = 'lucide') {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), u = document.createElementNS(ns, 'use')
+  s.setAttribute('class', classe); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + nome); s.append(u); return s
+}
+const liga = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }
+const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const clock = t => { t = Math.floor((t || 0) + .01); const h = t / 3600 | 0, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p((t % 3600) / 60 | 0) : (t / 60 | 0)) + ':' + p(t % 60) }
+const espera = t => el('div', { className: 'espera' }, ic('logo', ''), el('p', { textContent: t }))
+/* título grande: diminui com o tamanho do texto e nunca quebra uma palavra no meio */
+function cartaz(h, t) {
+  h.className = 'cartaz' + (t.length > 48 ? ' longo' : t.length > 24 ? ' medio' : '')
+  h.style.setProperty('--w', Math.max(4, ...t.split(/\s+/).map(x => x.length))); h.textContent = t; return h
 }
 
 /* conexão e login */
@@ -41,7 +62,7 @@ async function connect() {
       })
     } catch (e) { return say(why(e), true) }
   }
-  say(''); $('nav').hidden = false; route()
+  say(''); logado = true; $('nav').hidden = false; route()
   await folders()
 }
 
@@ -59,32 +80,32 @@ async function message(l) {
   throw new Error('não achei esse grupo na conta conectada')
 }
 
-/* endereços: #curso/<grupo> e #curso/<grupo>/<vídeo> */
-const url = (chat, id) => `#curso/${chat}${id ? '/' + id : ''}`
-let rota = 0
+/* endereços: #anotacoes, #curso/<grupo>, #curso/<grupo>/<vídeo>, #curso/<grupo>/<vídeo>/<segundo> e .../<começo>-<fim>, que já abre repetindo o trecho */
+const url = (chat, id, em, ate) => `#curso/${chat}${id ? '/' + id : ''}${em == null ? '' : ate == null ? '/' + Math.floor(em) : `/${em.toFixed(2)}-${ate.toFixed(2)}`}`
+let rota = 0, aberto = null, atual = 0, modulo = null
 async function route() {
-  if ($('nav').hidden) return
-  const t = ++rota, m = location.hash.match(/^#curso\/(-?\d+)(?:\/(\d+))?$/), live = () => t === rota
-  stop(); say('')
-  if (!m) { aberto = null; show('home'); return home() }
-  const chat = Number(m[1]), id = Number(m[2])
-  $('course').style.setProperty('--cor', cor(chat)); $('watch').hidden = !id; $('course').classList.toggle('tocando', !!id)
-  if (!id) mark({})
-  if (aberto !== chat) { aberto = chat; $('list').replaceChildren() }
-  ficha(chat); show('course'); scrollTo(0, 0)
-  await Promise.all([lessons(chat, live), id && play({ chat, id }, live)])
+  if (!logado) return
+  const t = ++rota, m = location.hash.match(/^#curso\/(-?\d+)(?:\/(\d+)(?:\/(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)?)?$/), live = () => t === rota, anot = location.hash === '#anotacoes'
+  stop(); say(''); $('achados').hidden = true; $('nomes').close(); atual = 0
+  for (const [a, on] of [['nini', !anot], ['nnot', anot]]) on ? $(a).setAttribute('aria-current', 'page') : $(a).removeAttribute('aria-current')
+  if (!m) { aberto = null; show(anot ? 'notas' : 'home'); scrollTo(0, 0); return anot ? telaNotas() : home() }
+  const chat = Number(m[1]), id = Number(m[2]) || 0, em = m[3] == null ? null : Number(m[3]), ate = m[4] == null ? null : Number(m[4])
+  if (em != null) history.replaceState(null, '', url(chat, id))
+  if (aberto !== chat) { aberto = chat; modulo = null }
+  atual = id; show(id ? 'aula' : 'curso'); id ? abreAula() : desenhaCurso(); scrollTo(0, 0)
+  await Promise.all([lessons(chat, live), id && play({ chat, id, em, ate }, live)])
 }
 async function play(l, live) {
-  $('tela').classList.add('carregando'); $('vt').textContent = $('cap').textContent = ''; mark(l)
+  $('player').classList.add('carregando')
   try {
     const m = G.get(l.chat)?.videos?.find(x => x.id === l.id) || await message(l), f = m?.media
     if (!live()) return
     if (!m) return falhou('Essa mensagem não existe mais.')
     if (f?.type !== 'video') return falhou('Essa mensagem não é um vídeo.')
     video = { l, f, key: Date.now(), size: f.fileSize, mime: f.mimeType || 'video/mp4', parts: new Map(), corte: new AbortController(), frags: [], lidos: new Set() }
-    const t = title(m), text = m.text || ''
-    $('vt').textContent = t; $('cap').textContent = text.trim() === t ? '' : text.trim().startsWith(t) ? text.trim().slice(t.length).trim() : text
-    start(m); ficha(l.chat); ondas(l.chat + l.id)
+    const linhas = (m.text || '').split('\n'), i = linhas.findIndex(x => x.trim())
+    $('cap').textContent = (i >= 0 && linhas[i].trim().length <= 160 ? linhas.slice(i + 1).join('\n') : m.text || '').trim()
+    start(m); cabecaAula(); trecho(l.ate > l.em ? { a: l.em, b: l.ate, on: true } : undefined)
     const w = video, frag = /mp4|quicktime/.test(w.mime) ? fragmentado(await miudo(w, 0, 65536)) : null
     if (!live()) return
     if (frag) fragmentos(w, frag).catch(e => { if (video === w) falhou(why(e)) })
@@ -97,11 +118,11 @@ async function play(l, live) {
     $('v').play().catch(() => {})
   } catch (e) { if (live()) falhou(why(e)) }
 }
-const falhou = t => { $('tela').classList.remove('carregando'); say(t, true) }
+const falhou = t => { $('player').classList.remove('carregando'); say(t, true) }
 function stop() { save(); video?.corte.abort(); video = null; $('v').removeAttribute('src'); $('v').load() }
 async function openLink() {
   const l = parse($('link').value)
-  if (!l) return say('Cole um link como https://t.me/c/1234567890/42', true)
+  if (!l) return
   say('Buscando o vídeo…')
   try {
     const m = await message(l)
@@ -112,12 +133,49 @@ async function openLink() {
   } catch (e) { say(why(e), true) }
 }
 
-/* cursos: progresso guardado neste navegador, { [grupo]: { name, link, total, last, title, at, v: { [vídeo]: { t, d, ok } } } } */
-const cursos = () => JSON.parse(localStorage.getItem('cursos') || '{}')
-const edit = f => { const c = cursos(); f(c); localStorage.setItem('cursos', JSON.stringify(c)) }
+/* guardado neste navegador:
+   cursos      { [grupo]: { name, link, total, last, title, at, v: { [vídeo]: { t, d, ok, no, a, b, loop } } } }, "no" = a pessoa desmarcou depois de chegar ao fim
+   indice:<g>  { nome, link, mods: [[módulo, [[id, título, duração], …]], …] }, a lista de aulas de cada curso já aberto
+   nomes:<g>   { regras: [[regex, troca], …], um: { [vídeo]: nome } }, os nomes que a pessoa mudou; o índice guarda sempre o original
+   anotacoes   [{ id, chat, video, t, fim, texto, at, aula, curso }], com "fim" quando é um trecho para repetir */
+const le = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
+function grava(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { say('O navegador está sem espaço para guardar seu progresso.', true); return false } }
+const cursos = () => le('cursos', {})
+const edit = f => { const c = cursos(); f(c); grava('cursos', c) }
 const tlink = (c, id) => c.username ? `https://t.me/${c.username}/${id}` : c.type === 'chat' && c.chatType !== 'group' ? `https://t.me/c/${-c.id - 1000000000000}/${id}` : ''
-const seen = c => Object.values(c.v).filter(x => x.ok).length
-const pct = x => x?.ok ? 1 : x?.d ? x.t / x.d : 0
+const seen = c => Object.values(c?.v || {}).filter(x => x.ok).length
+
+const indices = new Map()
+const indice = chat => { if (!indices.has(chat)) { const i = le('indice:' + chat, null); if (!i) return null; indices.set(chat, i) } return indices.get(chat) }
+const listas = new Map() // aulas já com os nomes trocados; apagada quando o índice ou os nomes mudam
+function aulas(chat) {
+  if (!indice(chat)) return []
+  if (!listas.has(chat)) {
+    const { regras = [], um = {} } = le('nomes:' + chat, {}), rs = compila(regras).filter(x => x.re)
+    listas.set(chat, indice(chat).mods.flatMap(([mod, ms]) => ms.map(([id, t, d], i) => ({ id, t: um[id] || troca(rs, t), original: t, d, mod, n: i + 1, de: ms.length }))))
+  }
+  return listas.get(chat)
+}
+/* regras de nome: regex sem diferenciar maiúsculas, em todas as ocorrências, uma depois da outra */
+const compila = regras => regras.map(([de, por]) => {
+  if (!de) return {}
+  try { return { re: new RegExp(de, 'giu'), por } } catch { try { return { re: new RegExp(de, 'gi'), por } } catch (e) { return { erro: true } } }
+})
+const troca = (rs, t) => rs.reduce((x, { re, por }) => x.replace(re, por), t).trim() || t
+const aulaDaNota = n => (n.video && aulas(n.chat).find(a => a.id === n.video)?.t) || n.aula
+const nomeDe = chat => G.get(chat)?.name || indice(chat)?.nome || cursos()[chat]?.name || 'Curso'
+const totalDe = (chat, c) => indice(chat) ? aulas(chat).length : c?.total
+const onde = (a, curso) => [curso, a.mod, curso ? 'aula ' + a.n : `Aula ${a.n} de ${a.de}`].filter(Boolean)
+/* a aula em que a pessoa está: a última aberta ou, se já foi feita, a próxima que falta */
+function alvo(chat, c = cursos()[chat]) {
+  const ms = aulas(chat), falta = a => !c?.v[a.id]?.ok, i = ms.findIndex(a => a.id === c?.last)
+  if (i < 0) return c?.last ? { id: c.last, t: c.title, d: c.v[c.last]?.d } : ms.find(falta) || ms[0]
+  return falta(ms[i]) ? ms[i] : ms.slice(i + 1).find(falta) || ms.find(falta) || ms[i]
+}
+const conta = (chat, c) => {
+  const n = seen(c), t = totalDe(chat, c)
+  return t == null ? (n ? n + (n === 1 ? ' aula feita' : ' aulas feitas') : '') : n ? `${Math.min(n, t)} de ${t} aulas feitas` : t === 1 ? '1 aula' : t + ' aulas'
+}
 
 function start(m) {
   const { chat, id } = video.l, g = G.get(chat), link = m.chat ? tlink(m.chat, id) : ''
@@ -131,37 +189,38 @@ function start(m) {
 function save() {
   const v = $('v'), w = video
   if (!w?.ready || !v.duration) return
-  w.saved = Date.now(); let antes
+  w.saved = Date.now(); let virou = false
   edit(c => {
     const o = c[w.l.chat]; if (!o) return
-    const x = o.v[w.l.id]; antes = !!x?.ok
-    o.v[w.l.id] = { t: v.currentTime, d: v.duration, ok: !!x?.ok || v.currentTime >= v.duration * .95 }; o.at = Date.now()
+    const x = o.v[w.l.id] ||= {}, fim = v.currentTime >= v.duration * .95, antes = !!x.ok
+    if (!fim) delete x.no
+    Object.assign(x, { t: v.currentTime, d: v.duration, ok: antes || (fim && !x.no) }); virou = x.ok && !antes; o.at = Date.now()
   })
-  paint(w.l)
-  if (antes === false && cursos()[w.l.chat].v[w.l.id].ok) ficha(w.l.chat)
+  if (virou) mudou(w.l.chat)
 }
 function resume() {
   if (!video) return
-  const x = cursos()[video.l.chat]?.v[video.l.id]
-  if (x && !x.ok && x.t > 5) $('v').currentTime = x.t
+  const { chat, id, em } = video.l, x = cursos()[chat]?.v[id]
+  if (em != null) $('v').currentTime = em
+  else if (x && !x.ok && x.t > 5 && x.t < x.d * .95) $('v').currentTime = x.t
   video.ready = true
 }
-
-/* desenho: cada curso tem uma cor fixa, tirada do id */
-const CORES = ['#ff6a45', '#f4bb3f', '#55c8c4', '#86aaff', '#c9a0f5', '#86d092']
-const cor = id => CORES[Math.abs(id) % CORES.length]
-const seed = n => { n = Math.abs(n) % 2147483647 || 1; return () => (n = n * 48271 % 2147483647) / 2147483647 }
-function bars(n, id, className, fill = 0) {
-  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), rnd = seed(id); rnd()
-  s.setAttribute('viewBox', `0 0 ${n * 10} 100`); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('class', className); s.setAttribute('aria-hidden', 'true')
-  for (let i = 0; i < n; i++) {
-    const h = 14 + 80 * rnd() * (.55 + .45 * Math.sin(i / n * 9 + id % 7)), b = document.createElementNS(ns, 'rect'), base = className === 'onda'
-    for (const [k, v] of Object.entries({ x: i * 10 + 2, y: base ? 50 - h / 2 : 100 - h, width: 6, height: h })) b.setAttribute(k, v)
-    if (i / n < fill) b.setAttribute('class', 'f')
-    s.append(b)
-  }
-  return s
+function marca(chat, id, ok) {
+  const a = aulas(chat).find(x => x.id === id)
+  if (video?.l.chat === chat && video.l.id === id) save()
+  edit(c => {
+    const o = c[chat] ||= { v: {}, name: nomeDe(chat), link: indice(chat)?.link || '', total: totalDe(chat), at: Date.now() }
+    const x = o.v[id] ||= { t: 0, d: a?.d || 0 }; x.ok = ok; if (!ok && x.t >= x.d * .95) x.no = true; else delete x.no
+  })
+  mudou(chat)
 }
+/* algo mudou no progresso: redesenha o que estiver na tela */
+function mudou(chat) {
+  if (aberto !== chat) return
+  if (atual) { cabecaAula(); listaAula() } else desenhaCurso()
+}
+
+/* fotos dos grupos */
 const fotos = new Map()
 function foto(id) {
   if (!fotos.has(id)) fotos.set(id, (async () => {
@@ -172,97 +231,310 @@ function foto(id) {
 }
 const olho = new IntersectionObserver(es => es.forEach(async e => {
   if (!e.isIntersecting) return
-  olho.unobserve(e.target); const u = await foto(e.target.chat); if (!u) return
-  const i = el('img', { alt: '' }); i.onload = () => e.target.classList.add('foto'); i.src = u; e.target.append(i)
+  olho.unobserve(e.target); const u = await foto(e.target.chat); if (u) e.target.append(el('img', { alt: '', src: u }))
 }), { rootMargin: '200px' })
-function capa(id, name) {
-  const d = el('div', { className: 'capa', chat: id }, bars(14, id, 'eq'), el('b', { textContent: name })); d.setAttribute('aria-hidden', 'true')
-  olho.observe(d); return d
+function capa(id) { const d = el('div', { className: 'capa', chat: id }, ic('guitarra')); olho.observe(d); return d }
+/* retícula de cartaz: a foto do grupo vira pontos, maiores onde ela é mais clara */
+const reticulas = new Map()
+function reticula(id) {
+  if (!reticulas.has(id)) reticulas.set(id, (async () => {
+    const u = await foto(id); if (!u) return null
+    const img = el('img', { src: u }); await img.decode()
+    const W = 1080, H = 1280, P = 11, w = Math.ceil(W / P), h = Math.ceil(H / P) * 2, k = Math.max(w / img.width, h / 2 / img.height)
+    const p = el('canvas', { width: w, height: h }).getContext('2d', { willReadFrequently: true })
+    p.drawImage(img, (w - img.width * k) / 2, (h / 2 - img.height * k) * .2 * 2, img.width * k, img.height * k * 2)
+    const d = p.getImageData(0, 0, w, h).data, luz = Array.from({ length: w * h }, (_, i) => d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11)
+    const em = [...luz].sort((a, b) => a - b), lo = em[em.length * .08 | 0], hi = Math.max(lo + 30, em[em.length * .94 | 0])
+    const c = el('canvas', { width: W, height: H }), x = c.getContext('2d'); x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent'); x.beginPath()
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const v = Math.min(1, Math.max(0, (luz[j * w + i] - lo) / (hi - lo))), r = P * .56 * Math.sqrt(v * v * (3 - 2 * v)); if (r < 1) continue
+      const X = (i + (j % 2 ? 1 : .5)) * P, Y = (j + .5) * P / 2; x.moveTo(X + r, Y); x.arc(X, Y, r, 0, 7)
+    }
+    x.fill(); return c
+  })().then(c => { if (!c) reticulas.delete(id); return c }, () => { reticulas.delete(id); return null }))
+  return reticulas.get(id)
 }
-const trilho = (v, t) => { const d = el('div', { className: 'trilho' }, el('i', {})); d.firstChild.style.width = v * 100 + '%'; return meter(d, v, t) }
-const meter = (d, v, t) => { for (const [k, x] of Object.entries({ role: 'progressbar', 'aria-label': t, 'aria-valuenow': Math.round(v * 100) })) d.setAttribute(k, x); return d }
-const conta = c => { const n = seen(c); return c.total ? `${Math.min(n, c.total)} de ${c.total} vídeos concluídos` : n === 1 ? '1 vídeo concluído' : n + ' vídeos concluídos' }
-const tgLink = c => c?.link ? [el('a', { href: c.link, target: '_blank', rel: 'noopener', textContent: 'Abrir grupo no Telegram' })] : []
-function disco(id, name, c) {
-  const a = el('a', { className: 'disco', href: url(id) }, capa(id, name), el('h3', { textContent: name }), ...(c ? [...(c.total ? [trilho(Math.min(1, seen(c) / c.total), 'Progresso do curso')] : []), el('span', { className: 'mut', textContent: conta(c) })] : []))
-  a.style.setProperty('--cor', cor(id)); return a
-}
+
+/* início */
 function home() {
-  const all = Object.entries(cursos()).map(([id, c]) => [Number(id), c]).sort((a, b) => b[1].at - a[1].at)
-  $('shelf').hidden = !all.length; $('mine').replaceChildren(...all.map(([id, c]) => disco(id, c.name, c)))
-  if (!all.length) return $('hero').replaceChildren(el('div', { className: 'vazio' }, el('h1', { textContent: 'Escolha um curso e aperte o play' }), el('p', { className: 'mut', textContent: 'O último vídeo e o seu progresso em cada curso ficam guardados aqui.' })))
-  const [id, c] = all[0], x = c.v[c.last], onda = bars(96, id + c.last, 'onda', pct(x)); onda.removeAttribute('aria-hidden')
-  const p = el('div', { className: 'palco' }, capa(id, c.name), el('div', {},
-    el('p', { className: 'curso', textContent: c.name }), el('h1', { textContent: c.title }), meter(onda, pct(x), 'Progresso do vídeo'),
-    el('p', { className: 'mut', textContent: x.ok ? 'Vídeo concluído' : `Você parou em ${clock(x.t)} de ${clock(x.d)}` }),
-    el('div', { className: 'row' }, el('button', { className: 'go', textContent: x.ok ? 'Rever' : x.t > 5 ? 'Continuar' : 'Assistir', onclick: () => { location.hash = url(id, c.last) } }), ...tgLink(c))))
-  p.style.setProperty('--cor', cor(id)); $('hero').replaceChildren(p)
+  const todos = cursos(), usados = Object.keys(todos).map(Number).sort((a, b) => todos[b].at - todos[a].at), chat = usados[0]
+  grade(); recentes()
+  const ret = el('div', { className: 'ret' }, ic('logo', '')); ret.setAttribute('aria-hidden', 'true')
+  if (chat == null) {
+    $('seguir').hidden = true
+    return $('hero').replaceChildren(el('div', { className: 'palco' }, el('div', {}, cartaz(el('h1', {}), 'Escolha um curso'), el('p', { textContent: 'A última aula, o seu progresso e as suas anotações ficam guardados aqui.' }))), ret)
+  }
+  const c = todos[chat], a = alvo(chat, c), ms = aulas(chat), x = c.v[a?.id], nome = nomeDe(chat)
+  /* curso começado antes de existir o índice: monta a lista por trás e volta aqui */
+  if (!ms.length) group(chat).then(indexa).then(() => { if (!$('home').hidden && indice(chat)) home() }).catch(e => console.warn('índice:', e))
+  const doMod = a ? ms.filter(y => y.mod === a.mod) : [], feitas = doMod.filter(y => c.v[y.id]?.ok).length
+  const passo = doMod.length ? [el('div', { className: 'passo' }, el('div', { ariaHidden: 'true' }, ...(doMod.length <= 70 ? doMod.map(y => el('i', { className: c.v[y.id]?.ok ? 'ok' : y.id === a.id ? 'on' : '' })) : [])), el('span', { className: 'num', textContent: `${a.mod ? a.mod + ': ' : ''}${feitas} de ${doMod.length} aulas feitas` }))] : []
+  $('hero').replaceChildren(el('div', { className: 'palco' },
+    el('div', {}, cartaz(el('h1', {}), a?.t || nome), el('p', { textContent: a?.n ? onde(a, nome).join(', ') : nome })), ...passo,
+    el('div', { className: 'acoes' }, ...(a ? [el('a', { className: 'btn', href: url(chat, a.id) }, ic('play'), x?.ok ? 'Rever' : x?.t > 5 ? 'Continuar em ' + clock(x.t) : 'Assistir')] : []), el('a', { className: 'btn ghost', href: url(chat), textContent: 'Ver curso' }))), ret)
+  reticula(chat).then(r => { if (r) ret.replaceChildren(r) })
+  const i = ms.findIndex(y => y.id === a?.id), fila = i < 0 ? [] : ms.slice(i + 1).filter(y => !c.v[y.id]?.ok).slice(0, 5)
+  $('seguir').hidden = !fila.length; $('segtodas').href = url(chat)
+  $('fila').replaceChildren(...fila.map(y => el('a', { className: 'item', href: url(chat, y.id), title: y.t }, el('span', { className: 'ci', textContent: y.n }), el('span', { className: 'meta' }, el('span', { className: 'n', textContent: y.t }), el('span', { className: 's num', textContent: clock(y.d) })))))
 }
-let aberto = null
-function ficha(id) {
-  const c = cursos()[id], g = G.get(id), name = g?.name || c?.name || 'Curso', total = g?.videos?.length ?? c?.total, last = g?.videos?.at(-1)
-  const link = c?.link || (last && tlink(g.c, last.id)), o = { v: {}, ...c, total, link }
-  const h = el('h1', {}, ...($('watch').hidden ? [name] : [el('a', { href: url(id), textContent: name })]))
-  const old = $('ficha').firstChild, art = old?.chat === id && old.lastChild.textContent !== 'Curso' ? old : capa(id, name)
-  $('ficha').replaceChildren(art, el('div', {}, h, ...(total != null ? [el('p', { className: 'mut', textContent: conta(o) }), ...(total ? [trilho(Math.min(1, seen(o) / total), 'Progresso do curso')] : [])] : []), ...tgLink(o)))
+function cartao(id, nome, c) {
+  const t = totalDe(id, c), n = seen(c), barra = n && t ? [el('span', { className: 'bar' }, el('i', {}))] : []
+  if (barra[0]) barra[0].firstChild.style.width = Math.min(100, n / t * 100) + '%'
+  return el('a', { className: 'cartao', href: url(id) }, capa(id), el('span', {}, ...barra, el('b', { textContent: nome }), el('small', { className: 'num', textContent: conta(id, c) })))
+}
+/* os cursos começados vêm primeiro, mesmo os de outra pasta */
+function grade(...fim) {
+  const c = cursos(), ids = Object.keys(c).map(Number).sort((a, b) => c[b].at - c[a].at)
+  $('grade').replaceChildren(...ids.map(id => cartao(id, nomeDe(id), c[id])), ...groups.filter(g => !c[g.c.id]).map(g => cartao(g.c.id, g.name)), ...fim)
 }
 
-/* espera com o equalizador animado */
-function espera(t) {
-  const n = el('strong', {}), p = el('p', {}, n, t), i = el('div', { className: 'eq' }, ...Array.from({ length: 7 }, () => el('i', {}))); i.setAttribute('aria-hidden', 'true')
-  return Object.assign(el('div', { className: 'espera' }, i, p), { conta: x => { n.textContent = x } })
+/* aulas de um curso, com o botão de marcar como feita */
+function linha(chat, a, c) {
+  const x = c?.v[a.id], ok = !!x?.ok, meio = !ok && (a.id === atual || x?.t > 5), dica = ok ? 'Desmarcar' : 'Marcar como feita'
+  const b = el('button', { type: 'button', className: 'check' + (ok ? ' on' : meio ? ' meio' : ''), title: dica, onclick: () => {
+    const lista = b.closest('#list, #aulasdaqui'); marca(chat, a.id, !ok); lista.querySelector(`[data-id="${a.id}"]`)?.focus({ preventScroll: true })
+  } }, ok ? ic('feita') : meio ? ic('play') : String(a.n))
+  b.dataset.id = a.id; b.setAttribute('aria-label', `${a.t}: ${dica.toLowerCase()}`)
+  const l = el('a', { href: url(chat, a.id), title: a.t }, el('span', { className: 'meta' }, el('span', { className: 'n', textContent: a.t })), el('span', { className: 'v', textContent: !ok && x?.t > 5 ? `${clock(x.t)} de ${clock(x.d)}` : clock(a.d) }))
+  if (a.id === atual) l.setAttribute('aria-current', 'true')
+  return el('div', { className: 'item aula' + (a.id === atual ? ' on' : '') }, b, l)
+}
+function desenhaCurso() {
+  const chat = aberto, c = cursos()[chat], i = indice(chat), ms = aulas(chat), nome = nomeDe(chat), a = alvo(chat, c), link = c?.link || i?.link, comecou = c?.last || seen(c)
+  if ($('cnome').textContent !== nome) cartaz($('cnome'), nome)
+  if ($('ccapa').firstChild?.chat !== chat) $('ccapa').replaceChildren(capa(chat))
+  $('cconta').textContent = conta(chat, c)
+  $('cacoes').replaceChildren(...(a ? [el('a', { className: 'btn', href: url(chat, a.id) }, ic('play'), comecou ? 'Continuar' + (a.n ? ' aula ' + a.n : '') : 'Começar')] : []), ...(link ? [el('a', { className: 'btn ghost', href: link, target: '_blank', rel: 'noopener', textContent: 'Abrir no Telegram' })] : []), ...(ms.length ? [el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Editar nomes das aulas', title: 'Editar nomes das aulas', onclick: abreNomes }, ic('ajustes'))] : []))
+  const mods = i?.mods || [], esc = !!le('esconder', false)
+  if (modulo == null || modulo >= mods.length) modulo = null
+  const k = modulo ?? Math.max(0, mods.findIndex(([n]) => n === a?.mod))
+  $('cmods').hidden = mods.length < 2; liga($('esconder'), esc); $('cmod').textContent = mods[k]?.[0] || 'Aulas'
+  if (!i) { if (!$('list').querySelector('.espera')) $('list').replaceChildren(espera('Buscando aulas…')); return }
+  const rolagem = $('mods').scrollTop
+  $('mods').replaceChildren(...mods.map(([n, xs], j) => { const f = xs.filter(y => c?.v[y[0]]?.ok).length, b = el('button', { type: 'button', className: 'item' + (j === k ? ' on' : ''), onclick: () => { modulo = j; desenhaCurso(); $('mods').children[j].focus({ preventScroll: true }); if ($('caulas').getBoundingClientRect().top < 0 || innerWidth <= 760) $('caulas').scrollIntoView() } }, el('span', { className: 'meta' }, el('span', { className: 'n', textContent: n || 'Aulas' })), el('span', { className: 'v', textContent: f ? `${f}/${xs.length}` : xs.length })); b.setAttribute('aria-pressed', j === k); return b }))
+  $('mods').scrollTop = rolagem
+  const ids = new Set((mods[k]?.[1] || []).map(y => y[0])), vis = ms.filter(y => ids.has(y.id) && !(esc && c?.v[y.id]?.ok))
+  $('list').replaceChildren(...(vis.length ? vis.map(y => linha(chat, y, c)) : [el('p', { className: 'hint item', textContent: ms.length ? 'Todas as aulas daqui já foram feitas.' : 'Nenhum vídeo neste grupo.' })]))
 }
 
-/* player: a onda é a barra de posição */
-function ondas(id) { $('ondas').replaceChildren(...[1, 2, 3].map(() => bars(120, id, 'onda'))) }
+/* nomes das aulas: as regras valem para o curso todo, e um nome escrito à mão vale mais que elas */
+const PRONTAS = { 'Tirar “By @…” do fim': '\\s*[-–|]?\\s*By @\\w+.*$', 'Tirar número do começo': '^\\d+\\s*[-–.):]*\\s*' }
+let nomes = null // rascunho da janela aberta: { chat, regras, um, linhas, antes }
+const limpos = () => ({ regras: nomes.regras.filter(x => x[0]), um: nomes.um })
+function abreNomes() {
+  const chat = aberto, g = le('nomes:' + chat, {})
+  nomes = { chat, regras: g.regras?.length ? g.regras : [['', '']], um: g.um || {} }; nomes.antes = JSON.stringify(limpos())
+  let mod
+  nomes.linhas = aulas(chat).map(a => {
+    const i = el('input', { className: 'input', ariaLabel: 'Nome de ' + a.original, oninput: () => { const v = i.value.trim(); if (v && v !== l.auto) nomes.um[a.id] = v; else delete nomes.um[a.id]; previa(i) }, onblur: () => previa() })
+    const volta = el('button', { type: 'button', className: 'link', textContent: 'Desfazer edição', onclick: () => { delete nomes.um[a.id]; previa(); i.focus() } }), era = el('small', {}), l = { a, i, volta, era, auto: '' }
+    l.no = el('div', { className: 'nome' }, i, el('div', {}, era, volta)); return l
+  })
+  $('nlinhas').replaceChildren(...nomes.linhas.flatMap(l => l.a.mod && l.a.mod !== mod ? [el('h3', { textContent: mod = l.a.mod }), l.no] : [l.no]))
+  $('naviso').textContent = ''; desenhaRegras(); $('nomes').showModal(); $('nlinhas').scrollTop = 0
+}
+function desenhaRegras() {
+  $('nregras').replaceChildren(...nomes.regras.map((x, k) => {
+    const campo = (j, dica) => el('input', { className: 'input', value: x[j], placeholder: dica, ariaLabel: `${dica}, regra ${k + 1}`, spellcheck: false, autocomplete: 'off', oninput: e => { x[j] = e.target.value; previa() } })
+    return el('div', { className: 'regra' }, campo(0, 'Procurar (regex)'), campo(1, 'Trocar por (vazio apaga)'), el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Apagar regra ' + (k + 1), onclick: () => { nomes.regras.splice(k, 1); if (!nomes.regras.length) nomes.regras.push(['', '']); desenhaRegras() } }, ic('lixo')))
+  })); previa()
+}
+/* "escrevendo" é o campo em uso, que não pode ser reescrito no meio da digitação */
+function previa(escrevendo) {
+  const rs = compila(nomes.regras), ruim = rs.some(x => x.erro), bons = rs.filter(x => x.re); let mudam = 0
+  ;[...$('nregras').children].forEach((d, k) => d.firstChild.setAttribute('aria-invalid', !!rs[k].erro))
+  for (const l of nomes.linhas) {
+    l.auto = troca(bons, l.a.original); const mao = nomes.um[l.a.id], t = mao || l.auto, muda = t !== l.a.original
+    if (l.i !== escrevendo) l.i.value = t
+    l.era.textContent = muda ? 'Era: ' + l.a.original : ''; l.volta.hidden = !mao; mudam += muda
+  }
+  $('nconta').textContent = ruim ? 'Tem uma regex com erro. Corrija para salvar.' : `${mudam} de ${nomes.linhas.length} nomes mudam`
+  $('nconta').classList.toggle('erro', ruim); $('nsalvar').disabled = ruim
+}
+function regraPronta(de) {
+  if (nomes.regras.some(x => x[0] === de)) return
+  const vaga = nomes.regras.find(x => !x[0] && !x[1]); if (vaga) vaga[0] = de; else nomes.regras.push([de, ''])
+  desenhaRegras()
+}
+function salvaNomes() {
+  if (!grava('nomes:' + nomes.chat, limpos())) return
+  listas.delete(nomes.chat); $('nomes').close(); mudou(nomes.chat); say('Nomes salvos.'); avisoFim = setTimeout(say, 4000, '')
+}
+
+/* tela da aula */
+function abreAula() {
+  $('cap').textContent = ''; $('nova').value = ''; momento = null; editando = 0
+  cabecaAula(); listaAula(); notasDaAula(); trecho()
+  $('aulasdaqui').querySelector('.on')?.scrollIntoView({ block: 'center' })
+}
+function cabecaAula() {
+  const c = cursos()[aberto], a = aulas(aberto).find(x => x.id === atual), ok = !!c?.v[atual]?.ok, link = G.get(aberto) ? tlink(G.get(aberto).c, atual) : c?.last === atual ? c.link : ''
+  $('acurso').textContent = nomeDe(aberto); $('volta').href = url(aberto)
+  $('atg').hidden = !link; $('atg').href = link || '#'
+  $('vt').textContent = a?.t || (c?.last === atual && c.title) || 'Carregando…'; $('onde').textContent = a ? onde(a).reverse().join(', ') : ''
+  $('feita').className = ok ? 'btn' : 'btn ghost'; $('feita').setAttribute('aria-pressed', ok); $('feita').lastChild.textContent = ok ? 'Feita' : 'Marcar como feita'
+}
+function listaAula() {
+  const ms = aulas(aberto), a = ms.find(x => x.id === atual) || ms[0], c = cursos()[aberto], topo = $('aulasdaqui').scrollTop
+  $('amod').textContent = a?.mod || ''
+  $('aulasdaqui').replaceChildren(...(a ? ms.filter(x => x.mod === a.mod).map(x => linha(aberto, x, c)) : [espera('Buscando aulas…')])); $('aulasdaqui').scrollTop = topo
+}
+function aba(k) {
+  for (const [b, d, on] of [['tn', 'abanotas', k === 'n'], ['ta', 'abaaulas', k === 'a']]) { liga($(b), on); $(d).hidden = !on }
+  const on = k === 'a' && $('aulasdaqui').querySelector('.on'); if (on) $('aulasdaqui').scrollTop = on.offsetTop - $('aulasdaqui').offsetTop - 120
+}
+
+/* anotações */
+const notas = () => le('anotacoes', [])
+const mudaNotas = f => grava('anotacoes', f(notas()))
+let momento = null, editando = 0, notaAberta = 0
+const tempoDaNota = n => n.t == null ? '' : clock(n.t) + (n.fim != null ? ' a ' + clock(n.fim) : '')
+const minuto = () => momento ?? Math.floor($('v').currentTime || 0)
+const pintaMinuto = () => { $('prt').textContent = 'Marcar em ' + clock(minuto()) }
+function apaga(n, depois) {
+  const i = notas().findIndex(x => x.id === n.id), copia = notas()[i]; if (!copia) return
+  if (!mudaNotas(ns => ns.filter(x => x.id !== n.id))) return
+  depois(); say('Anotação apagada.', false, ['Desfazer', () => { mudaNotas(ns => ns.toSpliced(i, 0, copia)); depois() }])
+}
+function notasDaAula() {
+  if (!atual) return
+  const ns = notas().filter(n => n.chat === aberto && n.video === atual).sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity) || a.at - b.at)
+  $('notasaula').replaceChildren(...ns.map(n => {
+    const ed = editando === n.id, corpo = ed ? el('textarea', { className: 'input', value: n.texto, placeholder: n.fim != null ? 'O que treinar neste trecho?' : '', ariaLabel: 'Editar anotação', oninput: e => { const v = e.target.value; mudaNotas(xs => xs.map(x => x.id === n.id ? { ...x, texto: v } : x)) } }) : el('p', { className: n.texto.trim() ? '' : 'hint', textContent: n.texto.trim() || (n.fim != null ? 'Trecho sem texto' : 'Vazia') })
+    return el('div', { className: 'nota' + (n.fim != null ? ' comtrecho' : '') }, el('div', {}, ...(n.t != null ? [el('button', { type: 'button', className: 'mini num', ariaLabel: (n.fim != null ? 'Repetir de ' : 'Ir para ') + tempoDaNota(n), onclick: () => { if (video?.ready) { if (n.fim != null) trecho({ a: n.t, b: n.fim, on: true }); $('v').currentTime = n.t; $('v').play().catch(() => {}) } } }, ...(n.fim != null ? [ic('repetir')] : []), tempoDaNota(n))] : []), corpo),
+      el('div', {}, el('button', { type: 'button', className: 'icon-btn', ariaLabel: ed ? 'Concluir' : 'Editar', title: ed ? 'Concluir' : 'Editar', onclick: () => { editando = ed ? 0 : n.id; notasDaAula(); if (!ed) $('notasaula').querySelector('textarea').focus() } }, ic(ed ? 'feita' : 'lapis')),
+        el('button', { type: 'button', className: 'icon-btn', ariaLabel: 'Apagar', title: 'Apagar', onclick: () => apaga(n, notasDaAula) }, ic('lixo'))))
+  }))
+}
+function anota1() {
+  const texto = $('nova').value.trim(); if (!texto || !atual) return $('nova').focus()
+  const t = $('prender').classList.contains('on') ? minuto() : null
+  if (!mudaNotas(ns => [{ id: Date.now(), chat: aberto, video: atual, t, texto, at: Date.now(), aula: $('vt').textContent, curso: nomeDe(aberto) }, ...ns])) return
+  $('nova').value = ''; momento = null; pintaMinuto(); notasDaAula()
+}
+/* guarda a repetição atual como anotação e já abre o texto dela; a mesma repetição não é guardada duas vezes */
+function anotaTrecho() {
+  if (!repete || !atual) return
+  const { a, b } = repete, igual = notas().find(n => n.chat === aberto && n.video === atual && n.fim != null && Math.abs(n.t - a) < .01 && Math.abs(n.fim - b) < .01), id = igual?.id || Date.now()
+  if (!igual && !mudaNotas(ns => [{ id, chat: aberto, video: atual, t: a, fim: b, texto: '', at: id, aula: $('vt').textContent, curso: nomeDe(aberto) }, ...ns])) return
+  editando = id; aba('n'); notasDaAula(); $('notasaula').querySelector('textarea').focus()
+}
+function recentes() {
+  const ns = notas().filter(n => n.texto.trim() || n.fim != null).sort((a, b) => b.at - a.at).slice(0, 3)
+  $('recentes').hidden = !ns.length
+  $('ultimas').replaceChildren(...ns.map(n => el('div', {}, ...(n.video && n.t != null ? [el('a', { className: 'mini num', href: url(n.chat, n.video, n.t, n.fim), ariaLabel: `${n.fim != null ? 'Treinar' : 'Assistir em'} ${tempoDaNota(n)}` }, ...(n.fim != null ? [ic('repetir')] : []), tempoDaNota(n))] : []), el('span', {}, el('b', { textContent: n.texto.trim() || 'Trecho sem texto' }), el('small', { textContent: aulaDaNota(n) || 'Anotação livre' })))))
+}
+function telaNotas() { $('nbusca').value = ''; const ns = notas(); if (!ns.some(n => n.id === notaAberta)) notaAberta = ns[0]?.id || 0; listaNotas(); abreNota() }
+function listaNotas() {
+  const q = norm($('nbusca').value), ns = notas(), vis = ns.filter(n => !q || norm(`${aulaDaNota(n)} ${n.curso} ${n.texto}`).includes(q)), topo = $('nitens').scrollTop
+  $('nitens').replaceChildren(...(vis.length ? vis.map(n => {
+    const b = el('button', { type: 'button', className: 'item' + (n.id === notaAberta ? ' on' : ''), onclick: () => { notaAberta = n.id; listaNotas(); abreNota(); $('nitens').querySelector('.on')?.focus({ preventScroll: true }); if (innerWidth <= 760) $('neditor').scrollIntoView() } }, el('span', { className: 'meta' }, el('span', { className: 'n', textContent: aulaDaNota(n) || 'Anotação livre' }), el('span', { className: 's', textContent: n.texto.trim() || (n.fim != null ? 'Trecho sem texto' : 'Vazia') })), el('span', { className: 'v', textContent: tempoDaNota(n) }))
+    b.setAttribute('aria-pressed', n.id === notaAberta); return b
+  }) : [el('p', { className: 'hint', textContent: ns.length ? 'Nenhuma anotação com esse texto.' : 'Suas anotações das aulas aparecem aqui.' })])); $('nitens').scrollTop = topo
+}
+function abreNota() {
+  const n = notas().find(x => x.id === notaAberta), a = n?.video && aulas(n.chat).find(x => x.id === n.video)
+  $('ntit').textContent = (n && aulaDaNota(n)) || 'Anotação livre'; $('nsub').textContent = a ? onde(a, nomeDe(n.chat)).join(', ') : n?.video ? n.curso : 'Não está ligada a nenhuma aula'
+  $('nabrir').hidden = !n?.video; if (n?.video) { $('nabrir').href = url(n.chat, n.video, n.t, n.fim); $('nabrir').lastChild.textContent = n.fim != null ? 'Treinar ' + tempoDaNota(n) : n.t != null ? 'Assistir em ' + clock(n.t) : 'Abrir a aula' }
+  $('ntexto').value = n?.texto || ''; $('napagar').hidden = !n
+}
+function novaNota(texto = '') {
+  const vazia = !texto && notas().find(n => !n.texto.trim() && !n.video)
+  if (vazia) notaAberta = vazia.id
+  else { const id = Date.now(); if (!mudaNotas(ns => [{ id, chat: null, video: 0, t: null, texto, at: id, aula: '', curso: '' }, ...ns])) return; notaAberta = id }
+  $('nbusca').value = ''; listaNotas(); if (!texto) { abreNota(); $('ntexto').focus() } else $('napagar').hidden = false
+}
+function escreveNota() {
+  const v = $('ntexto').value
+  if (!notas().some(n => n.id === notaAberta)) return novaNota(v)
+  mudaNotas(ns => ns.map(n => n.id === notaAberta ? { ...n, texto: v } : n)); listaNotas()
+}
+
+/* busca: aulas dos cursos já abertos e cursos pelo nome */
+function procura() {
+  const bruto = $('link').value, ps = norm(bruto).split(/\s+/).filter(Boolean), D = $('achados'), bate = t => { const n = norm(t); return ps.every(p => n.includes(p)) }
+  if (!ps.length) { D.hidden = true; return }
+  D.hidden = false
+  if (parse(bruto)) return D.replaceChildren(el('p', { className: 'hint', textContent: 'Aperte Enter para abrir o vídeo desse link.' }))
+  const ids = new Set([...Object.keys(localStorage).filter(k => k.startsWith('indice:')).map(k => Number(k.slice(7))), ...Object.keys(cursos()).map(Number), ...groups.map(g => g.c.id)]), cs = [], as = []
+  for (const id of ids) { const nome = nomeDe(id); if (bate(nome)) cs.push([url(id), nome, 'Curso']); for (const a of aulas(id)) if (as.length < 30 && bate(a.t)) as.push([url(id, a.id), a.t, onde(a, nome).join(', ')]) }
+  const r = [...cs.slice(0, 5), ...as]
+  D.replaceChildren(...(r.length ? r.map(([href, t, s]) => el('a', { href }, el('b', { textContent: t }), el('span', { className: 'hint', textContent: s }))) : [el('p', { className: 'hint', textContent: 'Nada encontrado. A busca olha os cursos que você já abriu.' })]))
+}
+
+/* player */
+const VELS = [.5, .6, .75, .9, 1, 1.25, 1.5, 2]
+let repete = null // { a, b, on } da aula aberta
+function trecho(novo) {
+  if (novo && video) edit(c => { const x = c[video.l.chat]?.v[video.l.id]; if (x) Object.assign(x, { a: novo.a, b: novo.b, loop: novo.on }) })
+  const x = cursos()[aberto]?.v[atual], d = $('v').duration || x?.d || 0
+  repete = novo || (x?.b ? { a: x.a, b: x.b, on: !!x.loop } : null)
+  liga($('loop'), !!repete?.on); $('player').classList.toggle('repete', !!repete?.on); $('guarda').hidden = !repete; $('abtxt').textContent = repete ? `${clock(repete.a)} a ${clock(repete.b)}` : 'Marque onde começa e onde termina'
+  $('busca').style.setProperty('--a', repete && d ? repete.a / d : 0); $('busca').style.setProperty('--ab', repete && d ? (repete.b - repete.a) / d : 0)
+}
 function player() {
-  const v = $('v'), T = $('tela'), pos = $('pos'), dur = () => Number.isFinite(v.duration) ? v.duration : 0
+  const v = $('v'), T = $('player'), pos = $('pos'), dur = () => Number.isFinite(v.duration) ? v.duration : 0
   let arrasta = false, timer
   const pula = s => { if (dur()) v.currentTime = Math.min(dur(), Math.max(0, v.currentTime + s)); acorda() }
   const toca = () => { if (v.getAttribute('src')) v.paused ? v.play().catch(() => {}) : v.pause(); acorda() }
   const cheia = () => { document.fullscreenElement ? document.exitFullscreen() : T.requestFullscreen ? T.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.() }
-  const acorda = () => { T.classList.remove('quieto'); clearTimeout(timer); timer = setTimeout(() => { if (!v.paused && !arrasta && !T.querySelector('#ctl :focus-visible')) T.classList.add('quieto') }, 2600) }
+  /* em tela cheia os controles somem quando o mouse para */
+  const acorda = () => { T.classList.remove('quieto'); clearTimeout(timer); timer = setTimeout(() => { if (document.fullscreenElement && !v.paused && !arrasta && !T.querySelector('#ctl :focus-visible')) T.classList.add('quieto') }, 2600) }
   const pinta = () => {
     const d = dur(), t = arrasta ? Number(pos.value) : v.currentTime
     if (!arrasta) { pos.max = d || 1; pos.value = t }
     let b = 0; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5) b = Math.max(b, v.buffered.end(i))
-    $('ondas').style.setProperty('--p', d ? t / d : 0); $('ondas').style.setProperty('--b', d ? b / d : 0)
-    $('tempo').textContent = clock(t) + ' / ' + clock(d); pos.setAttribute('aria-valuetext', `${clock(t)} de ${clock(d)}`)
+    $('busca').style.setProperty('--p', d ? t / d : 0); $('busca').style.setProperty('--b', d ? b / d : 0)
+    if (document.activeElement !== $('at')) $('at').value = clock(t)
+    $('dur').textContent = clock(d); pos.setAttribute('aria-valuetext', `${clock(t)} de ${clock(d)}`); pintaMinuto()
   }
   const estado = () => {
-    T.classList.toggle('tocandoja', !v.paused); $('toca').setAttribute('aria-label', v.paused ? 'Tocar' : 'Pausar')
+    T.classList.toggle('tocando', !v.paused); $('toca').setAttribute('aria-label', v.paused ? 'Tocar' : 'Pausar')
     if (v.getAttribute('src') && !v.error) T.classList.toggle('carregando', v.readyState < 2 || v.seeking || (!v.paused && !v.ended && v.readyState < 3))
     pinta()
   }
   for (const e of ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'canplay', 'loadeddata', 'emptied', 'ended']) v.addEventListener(e, estado)
   for (const e of ['timeupdate', 'progress', 'durationchange']) v.addEventListener(e, pinta)
+  v.addEventListener('durationchange', () => trecho())
   v.addEventListener('play', acorda); v.addEventListener('pause', acorda)
   pos.oninput = () => { arrasta = true; pinta(); acorda() }
   pos.onchange = () => { arrasta = false; if (dur()) v.currentTime = Number(pos.value); acorda() }
   $('busca').onpointermove = e => { const r = $('busca').getBoundingClientRect(), x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); $('dica').textContent = clock(x * dur()); $('dica').style.left = x * 100 + '%' }
   T.onpointermove = acorda; $('ctl').addEventListener('focusin', acorda)
-  /* no toque, o primeiro toque só mostra os controles */
+  /* no toque em tela cheia, o primeiro toque só mostra os controles */
   let dormia = false
   v.onpointerdown = e => { dormia = e.pointerType !== 'mouse' && T.classList.contains('quieto'); acorda() }
   v.onclick = () => { if (!dormia) toca() }
-  v.ondblclick = cheia
-  $('toca').onclick = $('grande').onclick = toca; $('cheia').onclick = cheia
-  $('menos').onclick = () => pula(-10); $('mais').onclick = () => pula(10)
-  document.addEventListener('fullscreenchange', () => $('cheia').setAttribute('aria-label', document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'))
+  v.ondblclick = $('cheia').onclick = cheia
+  $('toca').onclick = toca; $('menos').onclick = () => pula(-5); $('mais').onclick = () => pula(5)
+  document.addEventListener('fullscreenchange', () => { acorda(); $('cheia').setAttribute('aria-label', document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia') })
+
+  /* repetição: só volta ao começo quando a reprodução cruza o fim do trecho; pular para depois dele não puxa de volta */
+  let antes = 0
+  const volta = () => {
+    const t = v.currentTime, fim = repete && Math.min(repete.b, dur() - .15)
+    if (repete?.on && !v.seeking && !v.paused && antes < fim && t >= fim) { v.currentTime = repete.a; antes = repete.a } else antes = t
+  }
+  const quadro = () => { volta(); if (!v.paused) requestAnimationFrame(quadro) }
+  v.addEventListener('play', () => requestAnimationFrame(quadro)); v.addEventListener('timeupdate', volta)
+  $('seta').onclick = () => { if (!dur()) return; const a = Math.min(v.currentTime, dur() - 1); trecho({ a, b: repete?.b > a ? repete.b : Math.min(dur(), a + 15), on: true }) }
+  $('setb').onclick = () => { if (!dur()) return; const b = Math.max(1, v.currentTime); trecho({ b, a: repete && repete.a < b ? repete.a : Math.max(0, b - 15), on: true }) }
+  $('loop').onclick = () => { if (repete) trecho({ ...repete, on: !repete.on }); else $('seta').click() }
 
   /* volume e velocidade ficam para o próximo vídeo */
-  const pref = JSON.parse(localStorage.getItem('player') || '{}'), guarda = () => localStorage.setItem('player', JSON.stringify({ vol: v.volume, mudo: v.muted, vel: v.defaultPlaybackRate }))
-  v.volume = pref.vol ?? 1; v.muted = !!pref.mudo; v.defaultPlaybackRate = v.playbackRate = pref.vel || 1; $('vel').value = String(pref.vel || 1)
+  const pref = le('player', {}), guarda = () => grava('player', { vol: v.volume, mudo: v.muted, vel: v.defaultPlaybackRate })
+  v.volume = pref.vol ?? 1; v.muted = !!pref.mudo
+  const vel = x => { v.defaultPlaybackRate = v.playbackRate = x; [...$('vel').children].forEach((b, i) => liga(b, VELS[i] === x)) }
+  $('vel').replaceChildren(...VELS.map(x => el('button', { type: 'button', className: 'chip num', textContent: Math.round(x * 100) + '%', onclick: () => { vel(x); guarda() } }))); vel(pref.vel || 1)
   const som = () => { const m = v.muted || !v.volume; T.classList.toggle('semsom', m); $('vol').value = m ? 0 : v.volume; $('mudo').setAttribute('aria-label', m ? 'Ligar o som' : 'Tirar o som') }
   som(); v.onvolumechange = () => { som(); guarda() }
   $('vol').oninput = () => { v.volume = Number($('vol').value); v.muted = false }
   const mudo = () => { if (v.muted || !v.volume) { v.muted = false; v.volume ||= .5 } else v.muted = true }
   $('mudo').onclick = mudo
-  $('vel').onchange = () => { v.defaultPlaybackRate = v.playbackRate = Number($('vel').value); guarda() }
 
   const teclas = { ' ': toca, k: toca, arrowleft: () => pula(-5), arrowright: () => pula(5), j: () => pula(-10), l: () => pula(10), m: mudo, f: cheia }
   addEventListener('keydown', e => {
-    if ($('course').hidden || $('watch').hidden || e.ctrlKey || e.metaKey || e.altKey) return
+    if ($('aula').hidden || e.ctrlKey || e.metaKey || e.altKey) return
     const c = e.target, k = e.key.toLowerCase(), f = teclas[k]
     if (!f || (c !== pos && c.matches('input, select, textarea')) || (k === ' ' && c.matches('button, a'))) return
     e.preventDefault(); f()
@@ -271,10 +543,7 @@ function player() {
 
 /* pastas, grupos e vídeos */
 const INICIAL = 'aprender'
-const el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e }
-const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-const clock = t => { t = Math.round(t || 0); const h = t / 3600 | 0, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p((t % 3600) / 60 | 0) : (t / 60 | 0)) + ':' + p(t % 60) }
-let dirs = [], groups = [], turn = 0, now = ''
+let dirs = [], groups = [], turn = 0
 const G = new Map(), course = c => ({ c, name: c.title || c.displayName, videos: null, topics: new Map() })
 const buscas = new Map()
 function group(id) {
@@ -288,7 +557,11 @@ function group(id) {
   })().finally(() => buscas.delete(id)))
   return buscas.get(id)
 }
-const title = m => (m.text || '').split('\n').find(x => x.trim())?.trim().slice(0, 160) || m.media.fileName || 'Vídeo ' + m.id
+/* primeira linha da mensagem, sem as tags de aula (#F001) quando sobra algum texto */
+function title(m) {
+  const l = (m.text || '').split('\n').find(x => x.trim())?.trim() || '', limpo = l.replace(/#[\p{L}_]*\d[\p{L}\d_]*/gu, '').replace(/^[\s\-–—:|.]+|[\s\-–—:|]+$/g, '')
+  return (limpo || l || m.media.fileName?.replace(/\.\w{2,4}$/, '') || 'Vídeo ' + m.id).slice(0, 160)
+}
 
 async function folders() {
   try {
@@ -302,16 +575,16 @@ async function folders() {
   } catch (e) { say(why(e), true) }
 }
 async function list() {
-  const t = ++turn, d = dirs[$('dir').value], seen = new Set()
-  groups = []; $('groups').replaceChildren(); $('exp').disabled = true; $('info').textContent = ''
-  const wait = espera('Carregando grupos…'); $('groups').append(wait)
+  const t = ++turn, d = dirs[$('dir').value], vistos = new Set(), wait = espera('Carregando cursos…')
+  groups = []; $('exp').disabled = true; $('info').textContent = ''; grade(wait)
   try {
     for await (const x of tg.iterDialogs(d ? { folder: d.f } : { archived: 'keep' })) {
       if (t !== turn) return
       wait.remove()
       const c = x.peer
-      if (c.type !== 'chat' || seen.has(c.id)) continue
-      seen.add(c.id); const g = G.get(c.id) || course(c); G.set(c.id, g); groups.push(g); $('groups').append(disco(c.id, g.name))
+      if (c.type !== 'chat' || vistos.has(c.id)) continue
+      vistos.add(c.id); const g = G.get(c.id) || course(c); G.set(c.id, g); groups.push(g)
+      if (!cursos()[c.id]) $('grade').append(cartao(c.id, g.name))
       $('info').textContent = groups.length + ' grupos…'
     }
     wait.remove(); $('info').textContent = groups.length === 1 ? '1 grupo' : groups.length + ' grupos'; $('exp').disabled = !groups.length
@@ -331,20 +604,33 @@ function fetchVideos(g) {
   })().catch(e => { g.job = null; throw e })
 }
 const topic = (g, m) => { const r = m.replyToMessage; return !g.topics.size ? 0 : r?.threadId && g.topics.has(r.threadId) ? r.threadId : g.topics.has(r?.id) ? r.id : 1 }
-async function lessons(chat, live) {
-  if ($('list').childElementCount) return
-  const wait = espera('Buscando vídeos…'); $('list').replaceChildren(wait)
-  try {
-    const g = await group(chat); if (live()) ficha(chat)
-    g.tick = n => { wait.conta(n); wait.querySelector('p').lastChild.data = n === 1 ? 'vídeo encontrado' : 'vídeos encontrados' }
-    await fetchVideos(g); if (aberto !== chat) return
-    if (g.mods === undefined && !g.topics.size) {
-      wait.conta(''); wait.querySelector('p').lastChild.data = 'Procurando o sumário…'
-      try { g.mods = await sumario(g) } catch (e) { console.warn('sumário:', e) }
-      if (aberto !== chat) return
+/* lê o grupo no Telegram e guarda a lista de aulas por módulo, uma vez por visita */
+function indexa(g) {
+  return g.idx ||= (async () => {
+    const chat = g.c.id; await fetchVideos(g); let mods, falha = false
+    if (!g.topics.size) try { mods = await sumario(g) } catch (e) { console.warn('sumário:', e); falha = true }
+    /* sem conseguir ler o sumário, a lista guardada antes é melhor que uma sem módulos */
+    if (falha) { g.idx = null; if (indice(chat)) return }
+    if (!mods) {
+      const by = new Map()
+      for (const m of g.videos) { const t = topic(g, m); by.has(t) || by.set(t, []); by.get(t).push(m) }
+      mods = [...by].map(([t, ms]) => [g.topics.size ? g.topics.get(t) || 'Geral' : '', ms])
     }
-    videos(g); ficha(chat)
-  } catch (e) { if (aberto === chat) $('list').replaceChildren(); if (live()) say(why(e), true) }
+    const ultimo = g.videos.at(-1), novo = { nome: g.name, link: ultimo ? tlink(g.c, ultimo.id) : '', mods: mods.map(([n, ms]) => [n, ms.map(m => [m.id, title(m), Math.round(m.media.duration || 0)])]) }
+    indices.set(chat, novo); listas.delete(chat); grava('indice:' + chat, novo)
+  })().catch(e => { g.idx = null; throw e })
+}
+/* com a lista guardada a tela abre na hora, e o Telegram só confirma se há aula nova */
+async function lessons(chat, live) {
+  try {
+    const g = await group(chat), conta = n => { const p = document.querySelector(atual ? '#aulasdaqui .espera p' : '#list .espera p'); if (p && aberto === chat) p.textContent = n === 1 ? '1 vídeo encontrado' : n + ' vídeos encontrados' }
+    if (live()) mudou(chat)
+    g.tick = conta; await indexa(g); if (live()) mudou(chat)
+  } catch (e) {
+    if (!live()) return
+    if (!indice(chat)) $(atual ? 'aulasdaqui' : 'list').replaceChildren()
+    say(why(e), true)
+  }
 }
 /* sumário: mensagem de texto que separa as tags das aulas (#F001) por módulo. Pode vir dividida em várias mensagens */
 const tags = t => [...(t || '').matchAll(/#([\p{L}\d_]+)/gu)].map(x => x[1].toUpperCase()).filter(x => /\d/.test(x))
@@ -389,49 +675,13 @@ async function sumario(g) {
   const resto = g.videos.filter(m => !usados.has(m.id)); if (resto.length) out.push(['Outros vídeos', resto])
   return out
 }
-function videos(g) {
-  let mods = g.mods, n = 0
-  if (!mods) {
-    const by = new Map()
-    for (const m of g.videos) { const t = topic(g, m); by.has(t) || by.set(t, []); by.get(t).push(m) }
-    mods = [...by].map(([t, ms]) => [g.topics.size ? g.topics.get(t) || 'Geral' : '', ms])
-  }
-  const item = m => { const a = el('a', { className: 'it', href: url(g.c.id, m.id) }, el('span', { className: 'n', textContent: ++n }), el('span', { textContent: title(m) }), el('span', { className: 'mut', textContent: clock(m.media.duration) })); a.dataset.k = g.c.id + '/' + m.id; a.dataset.n = n; return a }
-  $('list').replaceChildren(...(g.videos.length ? mods.flatMap(([nome, ms]) => nome ? [el('details', { className: 'mod' }, el('summary', {}, el('h3', { textContent: nome }), el('span', { className: 'mut' })), ...ms.map(item))] : ms.map(item))
-    : [el('p', { className: 'mut', textContent: 'Nenhum vídeo neste grupo.' })]))
-  const c = cursos()[g.c.id], v = c?.v || {}
-  for (const id in v) paint({ chat: g.c.id, id }, v[id])
-  document.querySelectorAll('.mod').forEach(contaMod)
-  const atual = $('list').querySelector(`.it[data-k="${g.c.id}/${c?.last}"]`)?.closest('.mod') || $('list').querySelector('.mod')
-  if (atual) atual.open = true
-  const id = location.hash.match(/\/(\d+)$/)?.[1]; if (id) mark({ chat: g.c.id, id })
-}
-function contaMod(d) {
-  const t = d.querySelectorAll('.it').length, k = d.querySelectorAll('.it.ok').length
-  d.querySelector('summary .mut').textContent = `${k} de ${t}`; d.classList.toggle('feito', k === t); d.style.setProperty('--m', k / t)
-}
-function paint(l, x = cursos()[l.chat]?.v[l.id]) {
-  const a = document.querySelector(`.it[data-k="${l.chat}/${l.id}"]`); if (!a || !x) return
-  a.style.setProperty('--p', pct(x)); a.classList.toggle('ok', x.ok)
-  a.firstChild.textContent = x.ok ? '✓' : a.dataset.n; if (x.ok) a.firstChild.setAttribute('aria-label', 'Concluído')
-  const d = a.closest('.mod'); if (d) contaMod(d)
-  a.lastChild.textContent = !x.ok && x.t > 5 ? `${clock(x.t)} de ${clock(x.d)}` : clock(x.d)
-}
-function mark(l) {
-  now = l.chat + '/' + l.id
-  document.querySelectorAll('.it').forEach(b => {
-    const on = b.dataset.k === now; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
-    if (on && b.closest('.mod')) b.closest('.mod').open = true
-    if (on) $('list').scrollTop += b.getBoundingClientRect().top - $('list').getBoundingClientRect().top - 80
-  })
-}
 
 /* arquivo no mesmo formato da exportação do Telegram, para importar no Fichário de aulas */
 const local = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
 async function exportar() {
   const G = [...groups], out = [], fail = []; $('exp').disabled = true
   for (const [i, g] of G.entries()) {
-    $('info').textContent = `Lendo ${i + 1} de ${G.length}: ${g.name}`
+    say(`Lendo ${i + 1} de ${G.length}: ${g.name}`)
     try { await fetchVideos(g) } catch { fail.push(g.name); continue }
     const basic = g.c.chatType === 'group'
     out.push({ name: g.name, type: basic ? 'private_group' : 'private_supergroup', id: basic ? -g.c.id : -g.c.id - 1000000000000, messages: [
@@ -441,7 +691,7 @@ async function exportar() {
   }
   const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ chats: { list: out } })], { type: 'application/json' })), download: 'fichario.json' }); a.click()
   const n = out.reduce((x, c) => x + c.messages.filter(m => m.type === 'message').length, 0)
-  $('info').textContent = `${out.length} grupos, ${n} vídeos no arquivo`; $('exp').disabled = false
+  say(`${out.length} grupos, ${n} vídeos no arquivo`); $('exp').disabled = false
   if (fail.length) say('Não consegui ler: ' + fail.join(', '), true)
 }
 
@@ -643,19 +893,41 @@ navigator.serviceWorker?.addEventListener('message', async e => {
 /* tela */
 player()
 $('dir').onchange = list
-$('exp').onclick = exportar
+$('exp').onclick = () => { $('menu').hidePopover(); exportar() }
 $('kf').onsubmit = e => {
   e.preventDefault()
   localStorage.setItem('chave', JSON.stringify({ id: Number($('aid').value), hash: $('ahash').value.trim() })); connect()
 }
 $('pf').onsubmit = e => { e.preventDefault(); const p = $('pass').value; $('pass').value = ''; say('Entrando…'); askPass?.(p) }
-$('lf').onsubmit = e => { e.preventDefault(); openLink() }
+$('link').oninput = $('link').onfocus = procura
+$('lf').onsubmit = e => { e.preventDefault(); if (parse($('link').value)) { $('achados').hidden = true; openLink() } else { procura(); $('achados').querySelector('a')?.click() } }
+$('lf').onkeydown = e => { if (e.key === 'Escape') $('achados').hidden = true }
+$('lf').addEventListener('focusout', e => { if (!$('lf').contains(e.relatedTarget)) $('achados').hidden = true })
+$('achados').onpointerdown = e => e.preventDefault()
+$('achados').onclick = e => { if (e.target.closest('a')) { $('link').value = ''; $('link').blur(); $('achados').hidden = true } }
+$('nprontas').replaceChildren(...Object.entries(PRONTAS).map(([t, de]) => el('button', { type: 'button', className: 'chip', textContent: t, onclick: () => regraPronta(de) })), el('button', { type: 'button', className: 'chip', onclick: () => { nomes.regras.push(['', '']); desenhaRegras(); $('nregras').lastChild.firstChild.focus() } }, ic('mais'), 'Outra regra'))
+$('nform').onsubmit = e => { e.preventDefault(); salvaNomes() }
+$('ncancelar').onclick = () => $('nomes').close()
+/* Esc com mudanças não salvas só avisa, para não perder nomes digitados */
+$('nomes').oncancel = e => { if (JSON.stringify(limpos()) !== nomes.antes && !$('naviso').textContent) { e.preventDefault(); $('naviso').textContent = 'Há mudanças não salvas. Salve ou cancele.' } }
+$('esconder').onclick = () => { grava('esconder', !le('esconder', false)); desenhaCurso() }
+$('guarda').onclick = anotaTrecho
+$('feita').onclick = () => { if (atual) marca(aberto, atual, $('feita').getAttribute('aria-pressed') !== 'true') }
+$('tn').onclick = () => aba('n'); $('ta').onclick = () => aba('a')
+$('prender').onclick = () => liga($('prender'), !$('prender').classList.contains('on'))
+/* o minuto marcado é o de quando a pessoa começou a escrever */
+$('nova').oninput = () => { if (!$('nova').value) momento = null; else momento ??= Math.floor($('v').currentTime || 0); pintaMinuto() }
+$('nova').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); anota1() } }
+$('nf').onsubmit = e => { e.preventDefault(); anota1() }
+$('nnova').onclick = () => novaNota(); $('nbusca').oninput = listaNotas; $('ntexto').oninput = escreveNota
+$('napagar').onclick = () => apaga({ id: notaAberta }, () => { if (!$('notas').hidden) telaNotas() })
 $('jf').onsubmit = e => {
   e.preventDefault()
   const p = $('at').value.trim().split(':').map(Number)
   if (p.some(isNaN)) return say('Escreva o tempo como 12:30.', true)
-  $('v').currentTime = p.reduce((a, b) => a * 60 + b, 0); $('v').play().catch(() => {})
+  $('v').currentTime = p.reduce((a, b) => a * 60 + b, 0); $('at').blur(); $('v').play().catch(() => {})
 }
+$('at').onfocus = () => $('at').select()
 $('v').onloadedmetadata = resume
 $('v').ontimeupdate = () => { if (!$('v').paused && Date.now() - (video?.saved || 0) > 5000) save() }
 $('v').onpause = $('v').onseeked = $('v').onended = save
@@ -663,5 +935,5 @@ addEventListener('pagehide', save)
 addEventListener('hashchange', route)
 $('v').onerror = () => { if ($('v').getAttribute('src')) falhou('O navegador não conseguiu tocar este vídeo. Pode ser um formato que ele não suporta.') }
 $('reset').onclick = () => { localStorage.removeItem('chave'); indexedDB.deleteDatabase('fichario'); location.reload() }
-$('out').onclick = async () => { say('Saindo…'); try { await tg.logOut() } catch (e) { return say(why(e), true) } location.reload() }
+$('out').onclick = async () => { $('menu').hidePopover(); say('Saindo…'); try { await tg.logOut() } catch (e) { return say(why(e), true) } location.reload() }
 connect().catch(e => { show(''); say(why(e), true) })
