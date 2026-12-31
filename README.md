@@ -1,14 +1,16 @@
 # Fichário
 
+Site: https://leitor-cursos.github.io/streaming-telegram/
+
 Player e organizador de videoaulas postadas em grupos do Telegram. Lista as pastas, os grupos e os vídeos da sua conta e toca cada vídeo na página, sem baixar o arquivo antes.
 
 ## Usar
 
-    git clone https://github.com/RomuloLim/fichario.git
-    cd fichario
+    git clone https://github.com/leitor-cursos/streaming-telegram.git
+    cd streaming-telegram
     php -S localhost:8000 -t public
 
-Abra http://localhost:8000. Na primeira vez, cole o `api_id` e o `api_hash` de https://my.telegram.org/apps e leia o QR code pelo Telegram do celular.
+Abra http://localhost:8000. Na primeira vez, cole o `api_id` e o `api_hash` de https://my.telegram.org/apps e entre lendo o QR code pelo Telegram de outro aparelho ou com seu número e o código que chega no Telegram. No celular, o site já abre no login por número.
 
 Para atualizar: `git pull` e recarregue a página. O `public/app.js` já vem gerado, então não precisa de `npm install` para usar.
 
