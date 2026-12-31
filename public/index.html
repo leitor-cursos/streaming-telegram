@@ -34,11 +34,12 @@
 <div id="menu" popover><button type="button" id="exp" disabled>Exportar pasta</button><button type="button" id="out">Sair da conta</button><button type="button" class="apagar">Apagar todos os dados</button></div></div></header>
 <div id="msg" role="status"></div>
 <main>
-<section id="boot" class="espera" hidden><svg aria-hidden="true"><use href="#i-logo"/></svg><p>Conectando ao Telegram…</p></section>
+<section id="boot" class="espera" hidden><svg aria-hidden="true"><use href="#i-logo"/></svg><p>Conectando ao Telegram…</p><div id="demora" hidden><button type="button" class="trocar link">Trocar chave</button><button type="button" class="apagar link">Apagar todos os dados</button></div></section>
+<section id="falha" class="card entrada" hidden><h1 class="page">Não deu para conectar</h1><p>Confira sua internet e recarregue a página. Se a chave estiver errada, troque por outra.</p><button type="button" class="trocar link">Trocar chave</button><button type="button" class="apagar link">Apagar todos os dados</button></section>
 <section id="keys" class="card entrada" hidden><h1 class="page">Conecte seu Telegram</h1><p>Entre em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>, crie um app e copie os dois valores. Eles ficam só neste navegador.</p>
-<form id="kf"><label for="aid">api_id</label><input class="input" id="aid" inputmode="numeric" pattern="\d+" required><label for="ahash">api_hash</label><input class="input" id="ahash" pattern="\s*[0-9a-fA-F]{32}\s*" autocomplete="off" required><button class="btn">Continuar</button></form></section>
+<form id="kf"><label for="aid">api_id</label><input class="input" id="aid" inputmode="numeric" pattern="\d+" required><label for="ahash">api_hash</label><input class="input" id="ahash" pattern="\s*[0-9a-fA-F]{32}\s*" autocomplete="off" required><button class="btn">Continuar</button></form><button type="button" class="apagar link" id="sobras">Apagar todos os dados</button></section>
 <section id="login" class="card entrada" hidden><h1 class="page">Entrar na conta</h1><div id="scan"><p>No celular: Telegram, Configurações, Dispositivos, Conectar dispositivo. Aponte para o código.</p><img id="qr" alt="QR code de login do Telegram"></div>
-<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input class="input" id="pass" type="password" autocomplete="current-password" required><button class="btn">Entrar</button></form><button type="button" id="reset" class="link">Trocar chave</button><button type="button" class="apagar link">Apagar todos os dados</button></section>
+<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input class="input" id="pass" type="password" autocomplete="current-password" required><button class="btn">Entrar</button></form><button type="button" class="trocar link">Trocar chave</button><button type="button" class="apagar link">Apagar todos os dados</button></section>
 
 <section id="home" hidden><div id="hero"></div>
 <div class="corpo">
