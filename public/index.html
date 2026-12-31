@@ -1,28 +1,32 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Fichário: player</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Fichário</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; connect-src 'self' wss://*.web.telegram.org; form-action 'none'; base-uri 'none'">
-<style>
-:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#1c1a1d;color:#f1edf2;font:16px/1.5 system-ui,sans-serif}
-header{background:#4b1710;border-bottom:8px solid #ffc53d;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
-h1{font-size:24px;margin:0}h2{margin:0 0 8px}main{max-width:1000px;margin:auto;padding:20px 16px}
-input,button{font:inherit;min-height:44px;padding:8px 12px;border-radius:8px;border:1.5px solid #57505d;background:#252227;color:inherit}
-button{cursor:pointer}.go{background:#9db2ff;border-color:#9db2ff;color:#12183a;font-weight:700}
-form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#kf{flex-direction:column;max-width:420px}#link{flex:1 1 260px;min-width:0}#at{width:100px}
-video{width:100%;max-height:70vh;background:#000;border-radius:8px;display:block}#qr{width:280px;max-width:100%;border-radius:8px;display:block;background:#fff;min-height:200px}
-#cap{white-space:pre-wrap;overflow-wrap:anywhere}#msg{min-height:24px}.bad{color:#ffab9e}a{color:#9db2ff}:focus-visible{outline:3px solid #9db2ff;outline-offset:2px}
-main{max-width:1300px}#info,.mut{color:#b0a8b5;font-size:14px}select{font:inherit;width:100%;min-height:44px;padding:8px;border-radius:8px;border:1.5px solid #57505d;background:#252227;color:inherit}
-@media(min-width:760px){#player:not([hidden]){display:grid;grid-template-columns:minmax(260px,34%) minmax(0,1fr);gap:24px}#side{max-height:calc(100vh - 130px);overflow-y:auto}}
-#exp{width:100%;margin-bottom:12px}details{border-bottom:1px solid #3d3841}summary{padding:12px 4px;cursor:pointer;overflow-wrap:anywhere}summary .mut{margin-left:8px}details>div{padding:0 0 12px}h3{font-size:15px;margin:12px 4px 4px;color:#ffc53d}
-.it{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border-color:transparent;background:none}.it span:first-child{overflow-wrap:anywhere;min-width:0}.it:hover{background:#252227}.it.on{border-color:#9db2ff;background:#252227}
-</style></head><body>
-<header><h1>Fichário: player</h1><button id="out" hidden>Sair da conta</button></header>
-<main><p id="msg" role="status"></p>
-<section id="keys" hidden><h2>Chave do Telegram</h2><p>Entre em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>, crie um app e copie os dois valores. Eles ficam só neste navegador.</p>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data: blob:; media-src 'self' blob:; connect-src 'self' wss://*.web.telegram.org; form-action 'none'; base-uri 'none'">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><a class="marca" href="#">Fichário</a>
+<div id="nav" hidden><form id="lf"><input id="link" aria-label="Link de um vídeo do Telegram" placeholder="Colar link de um vídeo do Telegram"><button>Abrir</button></form><button id="out" class="quiet">Sair da conta</button></div></header>
+<p id="msg" role="status"></p>
+<main>
+<section id="boot" class="espera" hidden><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Conectando ao Telegram…</p></section>
+<section id="keys" class="entrada" hidden><h1>Conecte seu Telegram</h1><p>Entre em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a>, crie um app e copie os dois valores. Eles ficam só neste navegador.</p>
 <form id="kf"><label for="aid">api_id</label><input id="aid" inputmode="numeric" pattern="\d+" required><label for="ahash">api_hash</label><input id="ahash" pattern="\s*[0-9a-fA-F]{32}\s*" autocomplete="off" required><button class="go">Continuar</button></form></section>
-<section id="login" hidden><h2>Entrar na conta</h2><div id="scan"><p>No celular: Telegram, Configurações, Dispositivos, Conectar dispositivo. Aponte para o código.</p><img id="qr" alt="QR code de login do Telegram"></div>
-<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input id="pass" type="password" autocomplete="current-password" required><button class="go">Entrar</button></form><button id="reset" style="margin-top:14px">Trocar chave</button></section>
-<section id="player" hidden><div id="side"><label for="dir">Pasta do Telegram</label><select id="dir"></select><p id="info" role="status"></p><button id="exp" disabled>Exportar pasta para o Fichário</button><div id="groups"></div></div><div><form id="lf"><input id="link" aria-label="Link do vídeo" value="https://t.me/c/2203898427/8"><button class="go">Assistir</button></form>
-<video id="v" controls playsinline></video><form id="jf"><input id="at" aria-label="Tempo" placeholder="12:30"><button>Ir para o tempo</button></form><p id="cap"></p></div></section></main>
-<script src="app.js"></script></body></html>
+<section id="login" class="entrada" hidden><h1>Entrar na conta</h1><div id="scan"><p>No celular: Telegram, Configurações, Dispositivos, Conectar dispositivo. Aponte para o código.</p><img id="qr" alt="QR code de login do Telegram"></div>
+<form id="pf" hidden><label for="pass">Senha da verificação em duas etapas</label><input id="pass" type="password" autocomplete="current-password" required><button class="go">Entrar</button></form><button id="reset" class="quiet">Trocar chave</button></section>
+<section id="home" hidden><div id="hero"></div>
+<div id="shelf" hidden><h2>Em andamento</h2><div id="mine" class="discos"></div></div>
+<div class="barra"><h2>Biblioteca</h2><label for="dir">Pasta</label><select id="dir"></select><span id="info" class="mut" role="status"></span><button id="exp" class="quiet" disabled>Exportar pasta</button></div>
+<div id="groups" class="discos"></div></section>
+<section id="course" hidden>
+<div id="watch" hidden><div id="tela"><video id="v" playsinline></video>
+<div id="carga" role="status" aria-label="Carregando o vídeo"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<button id="grande" aria-label="Tocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+<div id="ctl"><div id="busca"><div id="ondas" aria-hidden="true"></div><output id="dica" aria-hidden="true"></output><input id="pos" type="range" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo"></div>
+<div class="botoes"><button id="toca" aria-label="Tocar"><span class="p"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span></button>
+<button id="menos" aria-label="Voltar 10 segundos">−10</button><button id="mais" aria-label="Avançar 10 segundos">+10</button>
+<span id="tempo">0:00 / 0:00</span><span class="vao"></span>
+<button id="mudo" aria-label="Tirar o som"><span class="a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zM15 8.5a4.5 4.5 0 0 1 0 7zM15 3.5a9 9 0 0 1 0 17v-2.2a7 7 0 0 0 0-12.6z"/></svg></span><span class="m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zM15.4 8 14 9.4l2.6 2.6-2.6 2.6 1.4 1.4 2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6L22 9.4 20.6 8 18 10.6z"/></svg></span></button><input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume">
+<select id="vel" aria-label="Velocidade"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+<button id="cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button></div></div></div><div class="sob"><div><h1 id="vt"></h1><p id="cap"></p></div>
+<form id="jf"><input id="at" aria-label="Tempo" placeholder="12:30"><button>Ir para o tempo</button></form></div></div>
+<div id="lado"><div id="ficha"></div><div id="list"></div></div></section>
+</main><script src="app.js"></script></body></html>
