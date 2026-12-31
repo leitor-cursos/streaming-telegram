@@ -21,6 +21,7 @@ let tg, video, logado = false
 const why = e => {
   const t = String(e?.text || e?.message || e)
   if (/API_ID_INVALID|API_ID_PUBLISHED/.test(t)) return 'O api_id ou o api_hash não confere. Clique em Trocar chave.'
+  if (/sign ?up|UNOCCUPIED/i.test(t)) return 'Esse número não tem conta no Telegram.'
   if (/PHONE_NUMBER_BANNED/.test(t)) return 'O Telegram bloqueou esse número.'
   if (/PHONE_NUMBER|Invalid phone/.test(t)) return 'O Telegram não reconheceu esse número. Confira o código do país e o DDD.'
   if (/FLOOD/.test(t)) return 'O Telegram pediu para esperar um pouco antes de tentar de novo.'
@@ -44,7 +45,7 @@ function cartaz(h, t) {
 }
 
 /* conexão e login */
-const FORA = /AUTH_KEY_UNREGISTERED|SESSION_REVOKED|SESSION_EXPIRED|USER_DEACTIVATED/ // a conta não está conectada
+const FORA = /SESSION_PASSWORD_NEEDED|AUTH_KEY_UNREGISTERED|SESSION_REVOKED|SESSION_EXPIRED|USER_DEACTIVATED/ // a conta não está conectada
 async function connect() {
   const k = JSON.parse(localStorage.getItem('chave') || 'null')
   if (!k) { $('sobras').hidden = !Object.keys(localStorage).some(x => MEU.test(x)); return show('keys') }
@@ -70,16 +71,23 @@ const passo = id => ['scan', 'ff', 'cf', 'pf'].forEach(x => { $(x).hidden = x !=
 /* mostra um formulário e espera a resposta; trocar o jeito de entrar cancela a espera */
 const pede = (form, campo, signal) => new Promise((ok, no) => {
   signal.throwIfAborted(); passo(form); $(campo).focus()
+  if (campo === 'fone') $(campo).setSelectionRange(99, 99) // o cursor vai para depois do +55
   signal.addEventListener('abort', () => no(signal.reason), { once: true })
   $(form).onsubmit = e => { e.preventDefault(); const v = campo === 'pass' ? $(campo).value : $(campo).value.trim(); if (campo !== 'fone') $(campo).value = ''; say('Entrando…'); ok(v) }
 })
 const senha = signal => { $('outro').hidden = true; if ($('msg').className !== 'bad') say(''); return pede('pf', 'pass', signal) }
 const errada = () => say('Senha incorreta, tente de novo.', true)
 async function porQr(signal) {
-  passo('scan')
+  passo('scan'); $('qr').hidden = false; $('denovo').hidden = true
   await tg.signInQr({ abortSignal: signal, password: () => senha(signal), invalidPasswordCallback: errada,
     onUrlUpdated(url) { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').src = q.createDataURL(6, 12) },
     onQrScanned() { say('Código lido, entrando…') } })
+}
+const LIGOU = 'O Telegram vai ligar para o seu número. O código são os 5 últimos dígitos de quem ligou.'
+const CODIGO = {
+  app: 'O Telegram mandou um código numa conversa do próprio aplicativo. Abra o Telegram, copie o código e volte aqui.',
+  sms: 'O Telegram mandou um código por SMS.', call: 'O Telegram vai ligar para o seu número e falar o código.', flash_call: LIGOU, missed_call: LIGOU,
+  email: 'O Telegram mandou um código para o seu e-mail.', fragment: 'O código está no site Fragment, onde o seu número foi comprado.',
 }
 async function porFone(signal) {
   const e2 = e => String(e?.text || e?.message)
@@ -92,14 +100,19 @@ async function porFone(signal) {
     }
     if (!precisa) {
       if (!c.phoneCodeHash) return // já estava conectado
-      $('conde').textContent = c.type === 'app' ? 'O Telegram mandou um código numa conversa do próprio aplicativo. Abra o Telegram, copie o código e volte aqui.' : c.type === 'email' ? 'O Telegram mandou um código para o seu e-mail.' : 'O Telegram mandou um código para o seu número.'
+      const onde = CODIGO[c.type]
+      if (!onde) { say('O Telegram pediu um tipo de confirmação que não funciona aqui. Entre com o QR code.', true); continue }
+      $('conde').textContent = onde
       say('')
     }
     let volta = false
     while (!precisa && !volta) try {
-      return await tg.signIn({ phone, phoneCodeHash: c.phoneCodeHash, phoneCode: (await pede('cf', 'cod', signal)).replace(/\D/g, ''), abortSignal: signal })
+      const phoneCode = (await pede('cf', 'cod', signal)).replace(/\D/g, '')
+      $('outro').hidden = true // trocar agora perderia um login já aceito
+      return await tg.signIn({ phone, phoneCodeHash: c.phoneCodeHash, phoneCode, abortSignal: signal })
     } catch (e) {
       if (signal.aborted) throw e
+      $('outro').hidden = false
       if (/SESSION_PASSWORD_NEEDED/.test(e2(e))) precisa = true
       else if (/PHONE_CODE_(INVALID|EMPTY)/.test(e2(e))) say('Código incorreto, tente de novo.', true)
       else if (/PHONE_CODE_EXPIRED/.test(e2(e))) { say('O código venceu. Peça outro.', true); volta = true }
@@ -107,7 +120,9 @@ async function porFone(signal) {
     }
     while (precisa) {
       const password = await senha(signal)
-      try { return await tg.checkPassword({ password, abortSignal: signal }) } catch (e) { if (!/PASSWORD_HASH_INVALID/.test(e2(e))) throw e; errada() }
+      try { return await tg.checkPassword({ password, abortSignal: signal }) } catch (e) {
+        if (/PASSWORD_HASH_INVALID/.test(e2(e))) errada(); else if (/FLOOD/.test(e2(e))) say(why(e), true); else throw e
+      }
     }
   }
 }
@@ -117,7 +132,13 @@ async function entra() {
     const c = new AbortController()
     $('outro').hidden = false; $('outro').textContent = fone ? 'Entrar com QR code' : 'Entrar com número de telefone'
     $('outro').onclick = () => { say(''); fone = !fone; c.abort() }
-    try { return await (fone ? porFone : porQr)(c.signal) } catch (e) { if (!c.signal.aborted) throw e }
+    try { return await (fone ? porFone : porQr)(c.signal) } catch (e) {
+      if (c.signal.aborted) continue
+      /* deixa a pessoa tentar de novo ou trocar o jeito de entrar; o QR não se repete sozinho para não irritar o limite do Telegram */
+      say(why(e), true); if (fone) continue
+      passo('scan'); $('qr').hidden = true; $('denovo').hidden = $('outro').hidden = false
+      await new Promise(ok => { $('denovo').onclick = () => { say(''); ok() }; c.signal.addEventListener('abort', ok, { once: true }) })
+    }
   }
 }
 
