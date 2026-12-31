@@ -37,3 +37,7 @@ O progresso e as anotações ficam guardados só neste navegador. Limpar os dado
 ## Segurança
 
 A chave e a sessão ficam só no navegador, nunca no repositório. A sessão dá acesso à sua conta do Telegram: use no seu computador e clique em "Sair da conta" para encerrá-la.
+
+- **Apagar todos os dados**, no menu, encerra a sessão e apaga deste navegador a chave, o progresso, as anotações e os nomes mudados.
+- A página não abre dentro de outro site e só se conecta ao próprio endereço e ao Telegram.
+- Ao publicar, use um endereço só do Fichário. Sites no mesmo endereço, como dois projetos em `usuario.github.io`, conseguem ler os dados um do outro.

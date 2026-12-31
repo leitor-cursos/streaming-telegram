@@ -2,6 +2,9 @@ import { TelegramClient, WebCryptoProvider, networkMiddlewares } from '@mtcute/w
 import wasm from '@mtcute/wasm/mtcute.wasm'
 import qrcode from 'qrcode-generator'
 
+/* dentro de outro site, alguém poderia esconder esta página e induzir a pessoa a clicar nela */
+if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error('O Fichário não abre dentro de outro site') }
+
 const $ = i => document.getElementById(i)
 const PART = 512 * 1024
 const ADIANTA = 4 // blocos buscados além do que o player pediu
@@ -936,4 +939,40 @@ addEventListener('hashchange', route)
 $('v').onerror = () => { if ($('v').getAttribute('src')) falhou('O navegador não conseguiu tocar este vídeo. Pode ser um formato que ele não suporta.') }
 $('reset').onclick = () => { localStorage.removeItem('chave'); indexedDB.deleteDatabase('fichario'); location.reload() }
 $('out').onclick = async () => { $('menu').hidePopover(); say('Saindo…'); try { await tg.logOut() } catch (e) { return say(why(e), true) } location.reload() }
+
+/* apaga deste navegador só o que é do Fichário: outros sites do mesmo endereço dividem o mesmo localStorage */
+const MEU = /^(chave|cursos|anotacoes|esconder|player|(indice|nomes):.+)$/
+const prazo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('demorou demais')), ms))])
+async function apagaTudo() {
+  const entrou = logado; let saiu = !entrou
+  if (entrou) try { await prazo(tg.logOut(), 10000); saiu = true } catch {}
+  /* sem vídeo aberto, nada volta a ser gravado ao fechar a página */
+  video?.corte.abort(); video = null; logado = false
+  localStorage.removeItem('chave') // avisa as outras abas, que soltam o banco e recarregam
+  try { await prazo(tg?.destroy(), 3000) } catch {}
+  const banco = await prazo(new Promise((ok, no) => { const q = indexedDB.deleteDatabase('fichario'); q.onsuccess = ok; q.onerror = no }), 5000).then(() => true, () => false)
+  const meu = new URL('sw.js', location.href).href
+  for (const x of await navigator.serviceWorker?.getRegistrations() ?? []) if ([x.active, x.waiting, x.installing].some(w => w?.scriptURL === meu)) await x.unregister()
+  for (const k of Object.keys(localStorage)) if (MEU.test(k)) localStorage.removeItem(k)
+  return { saiu, banco }
+}
+for (const b of document.querySelectorAll('.apagar')) b.onclick = () => { if ($('menu').matches(':popover-open')) $('menu').hidePopover(); $('limpar').showModal() }
+$('lnao').onclick = () => $('limpar').close()
+$('limpar').oncancel = e => { if ($('lsim').disabled) e.preventDefault() }
+$('lform').onsubmit = async e => {
+  e.preventDefault(); $('lsim').disabled = $('lnao').disabled = true; $('laviso').textContent = 'Apagando…'
+  const { saiu, banco } = await apagaTudo().catch(() => ({ saiu: false, banco: false }))
+  if (saiu && banco) return location.replace(location.pathname)
+  $('laviso').textContent = [!banco && 'Não consegui apagar a sessão deste navegador. Feche as outras abas do Fichário, recarregue a página e tente de novo.', !saiu && 'Não consegui encerrar a sessão no Telegram. No celular, abra Configurações, Dispositivos e encerre a do Fichário.'].filter(Boolean).join(' ')
+  $('lnao').hidden = true; $('lsim').textContent = 'Recarregar'; $('lsim').disabled = false
+  $('lform').onsubmit = x => { x.preventDefault(); location.replace(location.pathname) }
+}
+/* a chave foi apagada em outra aba: larga tudo sem gravar */
+addEventListener('storage', async e => {
+  if (e.key !== 'chave' || e.newValue) return
+  video?.corte.abort(); video = null; logado = false
+  try { await prazo(tg?.destroy(), 3000) } catch {}
+  location.reload()
+})
+
 connect().catch(e => { show(''); say(why(e), true) })
