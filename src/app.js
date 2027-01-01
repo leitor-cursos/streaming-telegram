@@ -9,7 +9,7 @@ const $ = i => document.getElementById(i)
 const PART = 512 * 1024
 const ADIANTA = 4 // blocos buscados além do que o player pediu
 const PARALELO = 8 // o mesmo, para MP4 fragmentado: o Telegram é lento por bloco, mas aceita vários ao mesmo tempo
-const show = id => ['boot', 'falha', 'keys', 'login', 'home', 'curso', 'aula', 'notas', 'afinacao'].forEach(x => { $(x).hidden = x !== id })
+const show = id => ['boot', 'falha', 'keys', 'login', 'home', 'curso', 'aula', 'notas', 'afinar'].forEach(x => { $(x).hidden = x !== id })
 let avisoFim
 const say = (t, bad, acao) => {
   clearTimeout(avisoFim); $('msg').className = bad ? 'bad' : ''; $('msg').replaceChildren(...(t ? [t] : []))
@@ -164,7 +164,7 @@ async function route() {
   const t = ++rota, m = location.hash.match(/^#curso\/(-?\d+)(?:\/(\d+)(?:\/(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)?)?$/), live = () => t === rota, anot = location.hash === '#anotacoes', afina = location.hash === '#afinacao'
   stop(); say(''); $('achados').hidden = true; $('nomes').close(); atual = 0
   for (const [a, on] of [['nini', !anot && !afina], ['nnot', anot], ['nafi', afina]]) on ? $(a).setAttribute('aria-current', 'page') : $(a).removeAttribute('aria-current')
-  if (!m) { aberto = null; show(afina ? 'afinacao' : anot ? 'notas' : 'home'); scrollTo(0, 0); return afina ? undefined : anot ? telaNotas() : home() }
+  if (!m) { aberto = null; show(afina ? 'afinar' : anot ? 'notas' : 'home'); scrollTo(0, 0); return afina ? undefined : anot ? telaNotas() : home() }
   const chat = Number(m[1]), id = Number(m[2]) || 0, em = m[3] == null ? null : Number(m[3]), ate = m[4] == null ? null : Number(m[4])
   if (em != null) history.replaceState(null, '', url(chat, id))
   if (aberto !== chat) { aberto = chat; modulo = null }
