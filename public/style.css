@@ -90,6 +90,11 @@ body:has(.entrada:not([hidden])) #msg{top:16px;bottom:auto}
 #notas{padding:4px var(--lado) 40px}#nlista{flex:1 1 320px;min-width:min(100%,300px)}#nlista .page{font-size:44px;overflow-wrap:normal}#nlista .search{background:var(--soft)}#nitens{max-height:max(420px,calc(100vh - 230px));overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#nitens .item{flex:none}
 #neditor{flex:999 1 560px;min-width:min(100%,300px);min-height:min(700px,calc(100vh - 110px));padding:clamp(16px,2vw,28px);gap:18px;scroll-margin-top:14px}#ntexto{flex:1;min-height:320px;padding:18px 20px;border-radius:14px;font-size:19px;line-height:1.6;resize:none}
 
+/* afinação */
+#afinar{padding:14px var(--lado) 56px}#afinar>.page{margin:6px 0 18px}#afinar .card{flex:1 1 400px;min-width:min(100%,300px);padding:clamp(16px,2vw,24px)}
+#afinar table{width:100%;border-collapse:collapse}#afinar th,#afinar td{text-align:left;padding:10px 8px 10px 0;border-top:1px solid var(--line)}#afinar thead th{border:0;font-size:14px;font-weight:500;color:var(--muted)}#afinar tbody th{font-weight:600}#afinar td b{font-size:19px}#afinar th small{display:block;font-weight:400;color:var(--muted)}
+#afinar ol,#afinar ul{display:grid;gap:10px;padding-left:22px}#afinar li::marker{color:var(--muted)}#afinar mark{background:var(--accent);color:#000;border-radius:6px;padding:0 6px;font-weight:700}
+
 /* nomes das aulas */
 #nomes{margin:auto;width:min(760px,calc(100vw - 24px));height:min(860px,calc(100dvh - 24px));max-height:none;padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink)}#nomes::backdrop,#limpar::backdrop{background:#000b}
 #limpar{margin:auto;width:min(480px,calc(100vw - 24px));padding:28px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink)}#lform{display:grid;gap:18px}#laviso:empty{display:none}#demora{display:grid;justify-items:center;gap:8px;margin-top:12px}
@@ -97,6 +102,7 @@ body:has(.entrada:not([hidden])) #msg{top:16px;bottom:auto}
 #nlinhas{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;padding-right:8px}#nlinhas h3{font-size:15px;font-weight:600;color:var(--muted);margin-top:8px}.nome>div{display:flex;justify-content:space-between;gap:12px;padding:2px 12px 0;color:var(--muted)}.nome small{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nome .link{font-size:14px;color:var(--ink);flex:none}
 .fim{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}#naviso{flex:1 1 180px;color:var(--alerta)}
 
-@media(max-width:760px){.regra{grid-template-columns:minmax(0,1fr) 44px}.regra .input:nth-child(2){grid-row:2}header{flex-wrap:wrap}#nav{display:contents}#lf{order:3;flex-basis:100%}.bloco .card-h{flex-wrap:wrap}.bloco .card-h .junto{flex:1;justify-content:flex-end}.ret{width:100%;height:330px}#grade{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.regra{grid-template-columns:minmax(0,1fr) 44px}.regra .input:nth-child(2){grid-row:2}header{flex-wrap:wrap;column-gap:clamp(6px,2.6vw,24px)}nav{gap:clamp(8px,2.8vw,20px)}#nav{display:contents}#lf{order:3;flex-basis:100%}.bloco .card-h{flex-wrap:wrap}.bloco .card-h .junto{flex:1;justify-content:flex-end}.ret{width:100%;height:330px}#grade{grid-template-columns:repeat(2,minmax(0,1fr))}
 #cmods{position:static;max-height:none}#mods{max-height:300px}#notasaula,#aulasdaqui{flex:none;overflow:visible;min-height:0}#nitens{max-height:360px}#tela{max-height:none}.botoes{justify-content:center}#trecho{gap:14px}#trecho .junto{gap:6px}#trecho .chip{padding:0 11px}#feita{width:100%}#vol{display:none}#neditor{min-height:0}}
+@media(max-width:350px){nav{gap:8px;font-size:14px}.marca svg{width:34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

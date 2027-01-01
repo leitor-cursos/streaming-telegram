@@ -21,6 +21,7 @@ Para atualizar: `git pull` e recarregue a página. O `public/app.js` já vem ger
 - **Anotar:** cada anotação pode ficar presa a um minuto do vídeo. Todas ficam reunidas em Anotações.
 - **Repetir trecho:** marque onde começa e onde termina, e o vídeo repete só aquela parte. A velocidade vai de 50% a 200%, sem mudar o tom. Em "Anotar trecho" a repetição vira uma anotação, e clicar no tempo dela volta a repetir.
 - **Arrumar os nomes das aulas:** na engrenagem do curso, use regex para mudar todos de uma vez ou edite um por um. No Telegram nada muda.
+- **Afinar a guitarra:** em Afinação, no menu do alto, ficam as notas de cada corda e o passo a passo com afinador ou de ouvido.
 - **Buscar:** procura aulas nos cursos já abertos, ou abre um link de vídeo do Telegram.
 
 Atalhos na aula: espaço toca e pausa, setas pulam 5 segundos, J e L pulam 10, M tira o som, F abre em tela cheia e Ctrl+Enter salva a anotação.

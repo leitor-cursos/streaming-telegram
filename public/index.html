@@ -28,7 +28,7 @@
 <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
 </svg>
 <header><a class="marca" href="#" aria-label="Página inicial"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
-<div id="nav" hidden><nav aria-label="Principal"><a id="nini" href="#">Início</a><a id="nnot" href="#anotacoes">Anotações</a></nav>
+<div id="nav" hidden><nav aria-label="Principal"><a id="nini" href="#">Início</a><a id="nnot" href="#anotacoes">Anotações</a><a id="nafi" href="#afinacao">Afinação</a></nav>
 <form id="lf" role="search"><label class="search"><svg class="lucide" aria-hidden="true"><use href="#i-busca"/></svg><input id="link" type="search" autocomplete="off" aria-label="Buscar aula ou colar link do Telegram" placeholder="Buscar ou colar link do Telegram"></label><div id="achados" hidden></div></form>
 <button type="button" class="icon-btn" popovertarget="menu" aria-label="Conta e ajustes"><svg class="lucide" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
 <div id="menu" popover><button type="button" id="exp" disabled>Exportar pasta</button><button type="button" id="out">Sair da conta</button><button type="button" class="apagar">Apagar todos os dados</button></div></div></header>
@@ -71,6 +71,33 @@
 
 <section id="notas" class="duas" hidden><section class="card" id="nlista" aria-label="Lista de anotações"><div class="card-h"><h1 class="page">Anotações</h1><button type="button" id="nnova" class="btn small"><svg class="lucide" aria-hidden="true"><use href="#i-mais"/></svg>Nova</button></div><label class="search"><svg class="lucide" aria-hidden="true"><use href="#i-busca"/></svg><input id="nbusca" type="search" aria-label="Buscar nas anotações" placeholder="Buscar nas anotações"></label><div id="nitens" class="list"></div></section>
 <section class="card" id="neditor" aria-label="Anotação aberta"><div class="sob"><div><h2 id="ntit" class="page"></h2><p id="nsub"></p></div><a id="nabrir" class="btn ghost num" hidden><svg class="lucide" aria-hidden="true"><use href="#i-play"/></svg><span></span></a></div><textarea id="ntexto" class="input" aria-label="Texto da anotação" placeholder="Comece a escrever"></textarea><div class="card-h"><span class="hint">Salva enquanto você escreve</span><button type="button" id="napagar" class="icon-btn" aria-label="Apagar anotação"><svg class="lucide" aria-hidden="true"><use href="#i-lixo"/></svg></button></div></section></section>
+<section id="afinar" hidden><h1 class="page">Afinação da guitarra</h1><div class="duas">
+<section class="card"><div class="card-h"><h2><svg class="lucide" aria-hidden="true"><use href="#i-guitarra"/></svg>Afinação padrão</h2></div>
+<table><thead><tr><th scope="col">Corda</th><th scope="col">Nota</th><th scope="col">Cifra</th><th scope="col">Frequência</th></tr></thead><tbody>
+<tr><th scope="row">6ª<small>a mais grossa</small></th><td><b>Mi</b></td><td>E</td><td class="num">82,4 Hz</td></tr>
+<tr><th scope="row">5ª</th><td><b>Lá</b></td><td>A</td><td class="num">110 Hz</td></tr>
+<tr><th scope="row">4ª</th><td><b>Ré</b></td><td>D</td><td class="num">146,8 Hz</td></tr>
+<tr><th scope="row">3ª</th><td><b>Sol</b></td><td>G</td><td class="num">196 Hz</td></tr>
+<tr><th scope="row">2ª</th><td><b>Si</b></td><td>B</td><td class="num">246,9 Hz</td></tr>
+<tr><th scope="row">1ª<small>a mais fina</small></th><td><b>Mi</b></td><td>E</td><td class="num">329,6 Hz</td></tr>
+</tbody></table></section>
+<section class="card"><div class="card-h"><h2>Com afinador</h2></div><p class="hint">Serve app, clip ou pedal.</p><ol>
+<li>Toque uma corda solta por vez, abafando as outras.</li>
+<li>Abaixo da nota, aperte a tarraxa. Acima, afrouxe.</li>
+<li>Termine sempre apertando. Se passou da nota, desça um pouco abaixo dela e suba de novo, para a corda segurar melhor.</li>
+<li>Depois da 1ª corda, confira todas outra vez, porque mexer em uma altera um pouco as outras.</li></ol></section>
+<section class="card"><div class="card-h"><h2>De ouvido</h2></div><p class="hint">Com a 6ª corda já afinada, siga nesta ordem.</p><ul>
+<li><b>5ª</b> solta: igual à 6ª na casa 5</li>
+<li><b>4ª</b> solta: igual à 5ª na casa 5</li>
+<li><b>3ª</b> solta: igual à 4ª na casa 5</li>
+<li><b>2ª</b> solta: igual à 3ª na casa <mark>4</mark></li>
+<li><b>1ª</b> solta: igual à 2ª na casa 5</li>
+</ul><p>Toque as duas notas juntas. Se o som ondula, ainda não está igual. Quando a ondulação some, afinou.</p></section>
+<section class="card"><div class="card-h"><h2>Cuidados</h2></div><ul>
+<li>Gire devagar e confira se a tarraxa é a da corda certa. Se a corda ficar muito dura e já tiver passado da nota, afrouxe, porque ela pode arrebentar.</li>
+<li>Corda nova desafina bastante nos primeiros dias. Puxe de leve para esticar e afine de novo.</li>
+<li>Em ponte flutuante, como a Floyd Rose, solte a trava da pestana antes de usar as tarraxas e repita a afinação até estabilizar.</li></ul></section>
+</div></section>
 </main>
 <dialog id="nomes" aria-labelledby="ntitulo"><form id="nform"><div><h2 id="ntitulo" class="page">Nomes das aulas</h2><p class="hint">As regras mudam todas as aulas do curso. Para mudar uma só, edite o nome na lista. No Telegram nada muda.</p></div>
 <div id="nregras"></div><div id="nprontas" class="chips"></div><p id="nconta" class="hint num" role="status"></p><div id="nlinhas" class="rola"></div>

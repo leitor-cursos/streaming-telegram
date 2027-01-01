@@ -9,7 +9,7 @@ const $ = i => document.getElementById(i)
 const PART = 512 * 1024
 const ADIANTA = 4 // blocos buscados além do que o player pediu
 const PARALELO = 8 // o mesmo, para MP4 fragmentado: o Telegram é lento por bloco, mas aceita vários ao mesmo tempo
-const show = id => ['boot', 'falha', 'keys', 'login', 'home', 'curso', 'aula', 'notas'].forEach(x => { $(x).hidden = x !== id })
+const show = id => ['boot', 'falha', 'keys', 'login', 'home', 'curso', 'aula', 'notas', 'afinar'].forEach(x => { $(x).hidden = x !== id })
 let avisoFim
 const say = (t, bad, acao) => {
   clearTimeout(avisoFim); $('msg').className = bad ? 'bad' : ''; $('msg').replaceChildren(...(t ? [t] : []))
@@ -156,15 +156,15 @@ async function message(l) {
   throw new Error('não achei esse grupo na conta conectada')
 }
 
-/* endereços: #anotacoes, #curso/<grupo>, #curso/<grupo>/<vídeo>, #curso/<grupo>/<vídeo>/<segundo> e .../<começo>-<fim>, que já abre repetindo o trecho */
+/* endereços: #anotacoes, #afinacao, #curso/<grupo>, #curso/<grupo>/<vídeo>, #curso/<grupo>/<vídeo>/<segundo> e .../<começo>-<fim>, que já abre repetindo o trecho */
 const url = (chat, id, em, ate) => `#curso/${chat}${id ? '/' + id : ''}${em == null ? '' : ate == null ? '/' + Math.floor(em) : `/${em.toFixed(2)}-${ate.toFixed(2)}`}`
 let rota = 0, aberto = null, atual = 0, modulo = null
 async function route() {
   if (!logado) return
-  const t = ++rota, m = location.hash.match(/^#curso\/(-?\d+)(?:\/(\d+)(?:\/(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)?)?$/), live = () => t === rota, anot = location.hash === '#anotacoes'
+  const t = ++rota, m = location.hash.match(/^#curso\/(-?\d+)(?:\/(\d+)(?:\/(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)?)?$/), live = () => t === rota, anot = location.hash === '#anotacoes', afina = location.hash === '#afinacao'
   stop(); say(''); $('achados').hidden = true; $('nomes').close(); atual = 0
-  for (const [a, on] of [['nini', !anot], ['nnot', anot]]) on ? $(a).setAttribute('aria-current', 'page') : $(a).removeAttribute('aria-current')
-  if (!m) { aberto = null; show(anot ? 'notas' : 'home'); scrollTo(0, 0); return anot ? telaNotas() : home() }
+  for (const [a, on] of [['nini', !anot && !afina], ['nnot', anot], ['nafi', afina]]) on ? $(a).setAttribute('aria-current', 'page') : $(a).removeAttribute('aria-current')
+  if (!m) { aberto = null; show(afina ? 'afinar' : anot ? 'notas' : 'home'); scrollTo(0, 0); return afina ? undefined : anot ? telaNotas() : home() }
   const chat = Number(m[1]), id = Number(m[2]) || 0, em = m[3] == null ? null : Number(m[3]), ate = m[4] == null ? null : Number(m[4])
   if (em != null) history.replaceState(null, '', url(chat, id))
   if (aberto !== chat) { aberto = chat; modulo = null }
